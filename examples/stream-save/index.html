@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audio level video · Browser Media I/O</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#11151b;color:#e8edf2}body{max-width:46rem;margin:3rem auto;padding:0 1rem}h1{font-size:1.7rem}label{display:block;margin:1rem 0}button,select,input{font:inherit;max-width:100%}button,select{padding:.45rem .8rem;margin:.25rem .35rem .25rem 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#202730;padding:1rem}
+</style>
+<select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select>
+<h1 data-ja="音量から動画を生成" data-en="Create an audio level video"></h1>
+<label><span data-ja="音源（WAV・MP3・M4A）" data-en="Audio file (WAV, MP3, M4A)"></span><br><input id="file" type="file" accept=".wav,.mp3,.m4a,.mp4"></label>
+<label><span data-ja="映像サイズ" data-en="Video size"></span> <select id="size"><option>720×280</option><option>1920×1080</option></select></label>
+<label><input id="pair" type="checkbox"> <span data-ja="マットも保存する" data-en="Also save a matte"></span></label>
+<button id="front" data-ja="映像の保存先を選ぶ" data-en="Choose video file"></button>
+<button id="matte" hidden data-ja="マットの保存先を選ぶ" data-en="Choose matte file"></button>
+<p id="paths"></p>
+<button id="start" data-ja="生成" data-en="Generate"></button>
+<button id="stop" disabled data-ja="ここまで保存" data-en="Save up to here"></button>
+<button id="cancel" disabled data-ja="破棄して中止" data-en="Discard"></button>
+<pre id="status" role="status"></pre>
+<script type="text/plain" id="worker-source">/* WORKER_SOURCE */</script>
+<script>/* PAGE_SOURCE */</script>
+</html>

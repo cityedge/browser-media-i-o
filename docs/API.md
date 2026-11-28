@@ -354,5 +354,26 @@ positionで指定された位置を上書きできる必要があります。`Fi
 `INVALID_ARGUMENT`、`UNSUPPORTED`、`CLOSED`、`BUSY`、`ABORTED`、`RESOURCE_LIMIT`、`DECODE_FAILED`、`ENCODE_FAILED`。
 進捗比率が1になるのはファイルの確定後のみです。コールバックからの例外は処理失敗として扱います。
 
+### 0.7.1の書き込み進捗と診断
+
+MP4を生成するwriterは、現在の論理サイズをバイト単位の `writer.bytes` と `onProgress(p)` の `p.bytes` で公開します。
+値は成功した書き込みの `position + data.byteLength` の最大値です。先頭のヘッダーを書き直しても二重計上しません。
+最初は0で、内部の1 MiBチャンクなどが保存先に渡るまでフレーム数だけが進むことがあります。
+ブラウザが書き込みを受理した位置を表し、ユーザーが選んだファイルへの変更が確定するのは `finish()` 成功時です。
+Blob出力でも同じ規則を使い、成功時には `result.bytes` が最終サイズになります。
+
+writerが処理中に検出した失敗は `Mp4WriterError extends MediaError` で返します。
+既存の `code` に加え、失敗を観測した `operation`、追加済みの `videoFrames`、その時点の `bytes`、原因の `cause` を参照できます。
+
+| operation | 観測した操作 |
+|---|---|
+| `write`, `close` | 保存先の書き込み・確定が拒否された。これまで通り `code` が `ENCODE_FAILED` の場合もある |
+| `initialize`, `addVideoFrame`, `addAudio`, `addPcm`, `finish` | writerの初期化、入力の追加、または最終処理。エンコーダーの遅延エラーが `finish` で表面化する場合もある |
+
+作成前の引数・対応判定、同時使用や中止などには従来の `MediaError` が返る場合があります。
+入力側では `openMedia()` とPCM readerの `next()` を利用アプリが別々に記録できます。
+ブラウザが通知した情報より先の原因や、実際に使ったハードウェア名は特定できません。
+通知はフレーム単位でも起きるので、UIへの転送や再描画は利用側で間引いてください。[直接保存の実装例と検証条件](STREAM_SAVE.md)
+
 0.2で保証するのは現在の自動テストの範囲です。長時間4K、任意の破損ファイル、モバイル、
 ブラウザごとの色管理差などは検証範囲を広げる段階です。

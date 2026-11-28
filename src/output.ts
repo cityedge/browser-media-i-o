@@ -11,6 +11,8 @@ export type Mp4Target = { kind: 'blob'; maxBytes?: number } | { kind: 'stream'; 
 export interface AudioOutputOptions { sampleRate: number; channels: number; codec?: 'aac' | 'opus'; bitrate?: number }
 export interface ExportProgress {
   stage: 'encoding' | 'finalizing' | 'complete'; videoFrames: number; audioSamples: number;
+  /** Highest end offset of a successful target write, in bytes. */
+  bytes: number;
   /** null when expectedFrames was not provided. Reaches 1 only after successful finalization. */
   fraction: number | null;
 }
@@ -18,6 +20,12 @@ export interface WriterOptions extends VideoEncodingOptions {
   width: number; height: number; fps: FrameRate;
   audio?: AudioOutputOptions; target?: Mp4Target; expectedFrames?: number;
   signal?: AbortSignal; onProgress?: (progress: ExportProgress) => void;
+}
+export type WriterOperation = 'initialize' | 'addVideoFrame' | 'addAudio' | 'addPcm' | 'finish' | 'write' | 'close';
+export class Mp4WriterError extends MediaError {
+  constructor(error: MediaError, readonly operation: WriterOperation, readonly videoFrames: number, readonly bytes: number) {
+    super(error.code, error.message, { cause: error.cause ?? error });
+  }
 }
 export interface Mp4Result {
   blob: Blob | null; bytes: number; videoFrames: number; audioSamples: number;
@@ -94,7 +102,10 @@ export class Mp4Writer {
       write: async command => {
         if (this.#state === 'cancelled' || this.#state === 'failed') fail('ABORTED', 'The output has been stopped.');
         if (this.#store) this.#store.write(command);
-        else await this.#destination!.write(command);
+        else {
+          try { await this.#destination!.write(command); }
+          catch (cause) { throw this.#error(cause, 'write'); }
+        }
         this.#bytes = Math.max(this.#bytes, command.position + command.data.length);
       },
       close: () => this.#endDestination(this.#state !== 'finalizing'),
@@ -114,6 +125,7 @@ export class Mp4Writer {
   }
   get state() { return this.#state; }
   get videoFrames() { return this.#videoFrames; }
+  get bytes() { return this.#bytes; }
   get audioSamples() { return this.#audioSamples; }
   #check() {
     checkAbort(this.#snapshot.signal);
@@ -122,7 +134,7 @@ export class Mp4Writer {
   }
   #progress(stage: ExportProgress['stage']) {
     const total = this.#snapshot.expectedFrames;
-    this.#snapshot.onProgress?.({ stage, videoFrames: this.#videoFrames, audioSamples: this.#audioSamples,
+    this.#snapshot.onProgress?.({ stage, videoFrames: this.#videoFrames, audioSamples: this.#audioSamples, bytes: this.#bytes,
       fraction: stage === 'complete' ? 1 : total ? Math.min(0.99, this.#videoFrames / total * 0.99) : null });
   }
   async #endDestination(abort: boolean) {
@@ -130,10 +142,17 @@ export class Mp4Writer {
     this.#destinationEnded = true;
     try {
       if (abort) await this.#destination.abort(new MediaError('ABORTED', 'MP4 output did not complete.'));
-      else await this.#destination.close();
+      else {
+        try { await this.#destination.close(); }
+        catch (cause) { throw this.#error(cause, 'close'); }
+      }
     } finally { this.#destination.releaseLock(); }
   }
-  async #run<T>(operation: () => Promise<T>): Promise<T> {
+  #error(cause: unknown, operation: WriterOperation) {
+    return cause instanceof Mp4WriterError ? cause :
+      new Mp4WriterError(mediaError(cause, 'ENCODE_FAILED'), operation, this.#videoFrames, this.#bytes);
+  }
+  async #run<T>(name: WriterOperation, operation: () => Promise<T>): Promise<T> {
     this.#check();
     if (this.#busy) fail('BUSY', 'Await the previous writer operation before submitting more data.');
     this.#busy = true;
@@ -142,7 +161,7 @@ export class Mp4Writer {
       const aborted = this.#snapshot.signal?.aborted || this.#state === 'cancelled';
       await this.#stop(aborted ? 'cancelled' : 'failed');
       if (aborted) fail('ABORTED', 'The export was cancelled.');
-      throw mediaError(error, 'ENCODE_FAILED');
+      throw this.#error(error, name);
     } finally { this.#busy = false; }
   }
   async #backend(operation: Promise<void>): Promise<void> {
@@ -169,11 +188,11 @@ export class Mp4Writer {
   }
   /** @internal */
   async initialize() {
-    await this.#run(async () => { await this.#backend(this.#output.start()); this.#check(); });
+    await this.#run('initialize', async () => { await this.#backend(this.#output.start()); this.#check(); });
     return this;
   }
   async addVideoFrame(source: CanvasImageSource): Promise<void> {
-    return this.#run(async () => {
+    return this.#run('addVideoFrame', async () => {
       const o = this.#snapshot;
       if (o.expectedFrames !== undefined && this.#videoFrames >= o.expectedFrames) fail('INVALID_ARGUMENT', 'More frames than expectedFrames.');
       const sample = new VideoSample(typeof VideoFrame !== 'undefined' && source instanceof VideoFrame ? source.clone() : source,
@@ -187,7 +206,7 @@ export class Mp4Writer {
   }
   /** Window adapter. Input is borrowed until this Promise settles. */
   async addAudio(buffer: AudioBuffer): Promise<void> {
-    return this.#run(async () => {
+    return this.#run('addAudio', async () => {
       if (typeof AudioBuffer === 'undefined' || !(buffer instanceof AudioBuffer)) {
         fail('INVALID_ARGUMENT', 'Expected AudioBuffer; use addPcm() in Workers.');
       }
@@ -197,7 +216,7 @@ export class Mp4Writer {
   }
   /** Append planar PCM contiguously. Timestamp placement is the application's responsibility. */
   async addPcm(pcm: PcmAudio): Promise<void> {
-    return this.#run(() => this.#appendPcm(pcm));
+    return this.#run('addPcm', () => this.#appendPcm(pcm));
   }
   async #appendPcm(buffer: PcmAudio) {
     validatePcm(buffer);
@@ -223,7 +242,7 @@ export class Mp4Writer {
     this.#progress('encoding');
   }
   async finish(): Promise<Mp4Result> {
-    return this.#run(async () => {
+    return this.#run('finish', async () => {
       const o = this.#snapshot, duration = frameTime(this.#videoFrames, o.fps);
       if (!this.#videoFrames) fail('INVALID_ARGUMENT', 'At least one video frame is required.');
       if (o.expectedFrames !== undefined && this.#videoFrames !== o.expectedFrames) fail('INVALID_ARGUMENT', 'Video frame count does not match expectedFrames.');

@@ -36,7 +36,7 @@ WindowsではPowerShell 7、Linux/macOSではzip/unzipを使用します。WSL�
 対応ソースZIPの初回生成時だけ、固定版Mediabunnyの上流アーカイブ等を公式GitHubから取得し、固定SHA-256で照合します。
 キャッシュは `output/third-party/`。HTML実行時には取得しません。
 
-Releaseには同じ版の組み込み用ZIP・対応ソースZIP・tgz・SHA256SUMSを添付してください。
+Releaseには同じ版の組み込み用ZIP・対応ソースZIP・tgz・直接保存サンプルZIP・SHA256SUMSを添付してください。版別の検証報告書があれば同時に生成し、照合対象に含めます。
 生成コマンドはGitHubへのアップロード・タグ作成を行いません。
 旧配布物はGitHub Releasesから取得でき、生成物をGitのソースツリーへコミットする必要はありません。
 変更・再結合方法は [対応ソース](SOURCES.md) を参照してください。
@@ -53,7 +53,7 @@ npm run test:local
 npm run check:distribution
 ```
 
-npm testはWeb 90件・Framecraft 6件と映像コピーの統合試験を実行し、Viteの起動・終了を自動管理します。
+npm testはWeb 91件・Framecraft 6件と映像コピーの統合試験を実行し、Viteの起動・終了を自動管理します。
 VBR/CBR/CQPの対応確認、実際のエンコーダー設定、FFprobeによる映像パケットサイズの独立検査を含みます。
 test:localは実際の軽量ZIPを新しい日本語・空白パスへ展開し、サーバーなし・オフラインでfile://へ遷移します。
 ネイティブAACとWASM AACを分けて試験します。両経路を確認するためネイティブAAC対応のWindows Chrome/Edgeを使用してください。
@@ -93,6 +93,10 @@ file://の通常／強行切り替えとpublic Workerを確認します。結果
 強行試験の`--https`はローカルHTTPSで実行します。実素材試験の`--container`は強行モードを選択し、別の結果フォルダーへ保存します。
 
 ## アプリ実装例
+
+音声から直接保存するWorkerサンプルは `npm run example:stream-save` で生成します。
+出力先は `dist/examples/stream-save/index.html` です。生成後はファイルを直接開いて利用できます。
+短い途中保存の回帰試験は `npm run test:stream-save` です。[直接保存と長尺試験の再現手順](STREAM_SAVE.md)
 
 `npm run app:dev` でFramecraftをlocalhost:4174に起動できます。
 これは組み込み例の開発用サーバーです。通常script版の利用アプリにサーバーを要求するものではありません。

@@ -3,15 +3,15 @@
 この配布形式は、利用アプリが自分のindex.htmlを直接開いて動くためのライブラリです。
 同梱サンプルのUIを採用する必要はありません。
 
-0.7.0にはZoom録画のSPS gap許可フラグの検査修正と、明示的な強行コピー設定が含まれます。
-ZIPの名前は`browser-media-io-browser-0.7.0.zip`です。
+0.7.1では、MP4の保存進捗・エラー診断を追加しました。
+組み込み用ZIPは`browser-media-io-browser-0.7.1.zip`です。
 
 0.6.0では、映像を再圧縮しないカット・連結と加工済みPCMのAAC出力を追加しています。
 利用手順は同梱の`VIDEO_COPY.md`、動く例は`examples/video-copy/index.html`です。
 
 ## 配置するファイル
 
-`browser-media-io-browser-0.7.0.zip` を展開し、次のJSのどちらか一つを利用アプリへコピーします。
+`browser-media-io-browser-0.7.1.zip` を展開し、次のJSのどちらか一つを利用アプリへコピーします。
 再配布時は通知・ライセンス・対応ソースの案内も保持してください。
 
 | ファイル | グローバル名 | 入力終了の契約 |
@@ -84,7 +84,7 @@ const result = await api.renderMp4({
 ```
 
 Blob URLとdownload属性で保存できます。URLはダウンロード完了後や画面終了時に解放してください。
-file://からのshowSaveFilePickerによる直接ストリーム保存は未検証です。
+WindowsのChrome・Edgeでは、file://のHTMLから `showSaveFilePicker()` で選んだ実ファイルに直接保存できます。実装を試すには[独立サンプルZIP](https://github.com/cityedge/browser-media-i-o/releases/download/v0.7.1/browser-media-io-stream-save-0.7.1.zip)を展開し、index.htmlを開いてください。
 MP3とWASM AACにはBlob Workerが必要です。CSPを設定するアプリは必要なWorker/WASMの許可を設定してください。
 
 ## 任意のサンプル
@@ -105,7 +105,7 @@ npm ci
 npm run package:browser
 ```
 
-通常script版は `dist/browser/`、軽量ZIPは `output/releases/browser-media-io-browser-0.7.0.zip`。
+通常script版は `dist/browser/`、軽量ZIPは `output/releases/browser-media-io-browser-0.7.1.zip`。
 対応ソースZIPは `npm run package:sources` で別途生成します。
 利用者のPCにはNode.js・サーバー・ネット接続は不要です。
 
@@ -114,7 +114,7 @@ Windows Chrome/Edgeで、ZIPを日本語・空白パスに展開して初回か�
 管理ポリシーでfile://が拒否される環境は、制限を緩和せず失敗として記録します。
 Safari/Firefox/モバイルは未検証です。
 0.6.0の映像コピー経路では2時間の合成素材をfile://から逐次出力して検証しています。
-保存先選択ダイアログの自動操作は対象外で、位置指定ストリームの検証とは区別しています。
+0.7.1の直接保存サンプルは、Windows Chrome・Edgeのfile://とHTTPSで保存ダイアログの取り消しと実ファイルへの確定を検証しています。[検証条件](https://github.com/cityedge/browser-media-i-o/blob/v0.7.1/docs/STREAM_SAVE.md)
 
 English: Copy either classic JS bundle into your application and load it with a regular script tag.
 Your own index.html can run from file:// without a local server, Node.js, CDN, or runtime downloads.

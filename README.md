@@ -5,6 +5,8 @@ WebアプリにMP4・MP3・WAVの読み取り、映像フレーム／PCMの取�
 
 **[通常HTMLに組み込む](docs/LOCAL_DISTRIBUTION.md)** · [npm版の導入](docs/GETTING_STARTED.md) · [API](docs/API.md) · [変更履歴](CHANGELOG.md)
 
+0.7.1は、MP4の書き込み済みバイト数と失敗した操作を取得できます。ローカルHTMLから保存先を選び、Workerで映像とマットを途中保存するサンプルも配布しています。[0.7.1の改修・検証報告](docs/VALIDATION_0.7.1.md) · [直接保存の実装例](docs/STREAM_SAVE.md) · [リリース](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.7.1)
+
 0.7.0では、明示的な`validation:'container'`で警告があっても映像コピーを出力できます。
 同期サンプル境界、警告、省略・時間調整件数を返します。既定は従来の厳格検査です。[設定と制約](docs/VIDEO_COPY.md)。
 Zoom録画をSPSのgap許可フラグだけで拒否する問題も修正しました。
@@ -36,10 +38,11 @@ AACのWASMとMP3 Workerも同梱済みです。利用時にNode.js・ローカ�
 
 | 導入方法 | 利用するもの |
 |---|---|
-| 通常HTML・file://起動 | `browser-media-io-browser-0.7.0.zip` のJS。ビルド時は `dist/browser/` |
-| npm / バンドラー | `browser-media-io-0.7.0.tgz`。ES Modules・型定義を含む |
-| MP3出力だけを追加 | `browser-mp3-0.7.0.zip` の `browser-mp3.js` |
-| 変更・再ビルド | このリポジトリ、または対応する `browser-media-io-sources-0.7.0.zip` |
+| 通常HTML・file://起動 | `browser-media-io-browser-0.7.1.zip` のJS。ビルド時は `dist/browser/` |
+| npm / バンドラー | `browser-media-io-0.7.1.tgz`。ES Modules・型定義を含む |
+| MP3出力だけを追加 | `browser-mp3-0.7.1.zip` の `browser-mp3.js` |
+| 直接保存を試す | `browser-media-io-stream-save-0.7.1.zip` を展開して `index.html` を開く |
+| 変更・再ビルド | このリポジトリ、または対応する `browser-media-io-sources-0.7.1.zip` |
 
 [公開済み配布物はGitHub Releases](https://github.com/cityedge/browser-media-i-o/releases)にあります。
 ソースからの生成には下記コマンドを使用してください。
@@ -92,7 +95,7 @@ npm run package:release   # npm・MP3・対応ソースを含むRelease用ファ
 - [Framecraft](docs/FRAMECRAFT.md)：画像・動画・音声・字幕を組み合わせるアプリ実装例。Viteで動作します。
 
 ```sh
-npm test                 # 型検査・入出力90件・アプリ6件・映像コピー
+npm test                 # 型検査・入出力91件・アプリ6件・映像コピー
 npm run test:local       # 実際の軽量ZIPを展開し、file://・オフラインで検証
 npm run check:distribution # 公開ファイル・文書リンク・npm収録範囲を検査
 ```
@@ -109,7 +112,7 @@ npm run check:distribution # 公開ファイル・文書リンク・npm収録範
 デスクトップChrome / Edgeを中心に検証しています。Safari・Firefox・モバイルは未検証です。
 利用可能なコーデックはOS・ブラウザ・設定に依存します。
 file://でのBlob保存、2時間合成素材の映像コピーと位置指定ストリーム出力、HTTPSでの実FileSystemWritableFileStreamを検証しています。
-保存先選択ダイアログの操作そのものは未検証です。[0.6.0の測定条件](docs/VALIDATION_0.6.0.md)も参照してください。
+0.7.1ではWindowsのChrome・Edgeで、file://とHTTPSからOSの保存ダイアログを開き、実ファイルへの保存と取り消しを確認しました。[直接保存の測定条件](docs/STREAM_SAVE.md)
 サンプル画面の60秒・128 MiBという上限はサンプル固有で、ライブラリ全体の固定上限ではありません。
 
 本体はMIT。依存はMPL-2.0やLGPLなどの別ライセンスです。

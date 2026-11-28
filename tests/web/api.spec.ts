@@ -142,6 +142,50 @@ test('renderer cancellation aborts its destination and never reports completion'
   expect(result.progress).not.toContain('complete');
 });
 
+test('writer reports acknowledged logical bytes and preserves operation and original cause', async ({ page }) => {
+  const results = await page.evaluate(async () => {
+    const { api } = window.mediaHarness;
+    const canvas = new OffscreenCanvas(320,180);
+    canvas.getContext('2d')!.fillRect(0,0,320,180);
+    const results = [];
+    for (const failure of ['none','write','close','encoder']) {
+      const original = Error('deliberate '+failure);
+      let logical = 0, complete = false, countersAgree = true;
+      const stream = new WritableStream<import('browser-media-io').PositionedWrite>({
+        write(command) {
+          if (failure==='write') throw original;
+          logical = Math.max(logical,command.position+command.data.byteLength);
+        },
+        close() { if (failure==='close') throw original; },
+      });
+      const writer = await api.createMp4Writer({width:320,height:180,fps:30,target:{kind:'stream',stream},onProgress(p) {
+        countersAgree &&= p.bytes === logical;
+        if (p.stage==='complete') complete=true;
+      }});
+      const encode = VideoEncoder.prototype.encode;
+      if (failure==='encoder') VideoEncoder.prototype.encode = function() {throw original;};
+      try {
+        for(let n=0;n<3;n++) await writer.addVideoFrame(canvas);
+        await writer.finish();
+        results.push({failure,complete,countersAgree,bytes:writer.bytes,logical,locked:stream.locked});
+      } catch(e) {
+        if (!(e instanceof api.Mp4WriterError)) throw e;
+        results.push({failure,operation:e.operation,complete,countersAgree,original:e.cause===original,
+          frames:e.videoFrames,bytes:e.bytes,logical,locked:stream.locked});
+      } finally {VideoEncoder.prototype.encode=encode; await writer.cancel();}
+    }
+    return results;
+  });
+  expect(results[0]).toMatchObject({complete:true,locked:false,countersAgree:true});
+  expect(results[0].bytes).toBeGreaterThan(0);
+  for (const r of results.slice(1)) {
+    expect(r).toMatchObject({complete:false,countersAgree:true,original:true,locked:false});
+    expect(r.bytes).toBe(r.logical);
+    if (r.failure==='encoder') expect(['addVideoFrame','finish']).toContain(r.operation);
+    else {expect(r.operation).toBe(r.failure); expect(r.frames).toBe(3);}
+  }
+});
+
 test('cancelling during AAC initialization settles the pending write and allows another export', async ({ page }) => {
   const results = await page.evaluate(async () => {
     const { api } = window.mediaHarness;

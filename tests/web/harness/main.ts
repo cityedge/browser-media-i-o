@@ -2,7 +2,7 @@
 import * as strictApi from 'browser-media-io';
 import * as publicApi from 'browser-media-io/public';
 import type { ExportProgress, PositionedWrite } from 'browser-media-io';
-const { getCapabilities, openMedia, probe, decodeAudio, renderMp4, createMp4Writer, frameTime, MediaError } =
+const { getCapabilities, openMedia, probe, decodeAudio, renderMp4, createMp4Writer, frameTime, MediaError, Mp4WriterError } =
   new URLSearchParams(location.search).get('input') === 'public' ? publicApi : strictApi;
 import { enableAacFallback } from 'browser-media-io/aac';
 import { twoVideos, grayRoundtrip, croppedUpload } from './gpu';
@@ -88,7 +88,7 @@ async function roundTrip(url: string, mode: 'encode-opus' | 'encode-aac' | 'nati
 }
 
 const harness = { capabilities, inspect, decodeAudio: readAudio, roundTrip, twoVideos, grayRoundtrip, croppedUpload, measureReads, longExport,
-  api: { getCapabilities, openMedia, probe, decodeAudio, renderMp4, createMp4Writer, frameTime, MediaError, enableAacFallback }, file,
+  api: { getCapabilities, openMedia, probe, decodeAudio, renderMp4, createMp4Writer, frameTime, MediaError, Mp4WriterError, enableAacFallback }, file,
   async synthetic(streaming: boolean) {
     const audio = await decodeAudio(await file('/reference.wav'));
     await enableAacFallback({ width: 320, height: 180 });
