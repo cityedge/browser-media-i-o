@@ -1,15 +1,11 @@
-import { Input, BlobSource, MP4, EncodedPacketSink, EncodedVideoPacketSource, Output, Mp4OutputFormat,
-  StreamTarget, AudioSampleSource, AudioSample, canEncodeAudio, type InputVideoTrack, type EncodedPacket,
-  type TransformationMatrix } from 'mediabunny';
-import { abortable, checkAbort, fail, mediaError, positive } from './errors.js';
-import { PagedBytes, type Mp4Target, type PositionedWrite } from './output.js';
-import { validatePcm, type PcmAudio } from './pcm.js';
-import { aacPrimingSamples } from './aac-state.js';
-import { AvcCopyValidator } from './video-copy-avc.js';
-import { inspectCopyContainer } from './video-copy-container.js';
-import { copyFail, copyProofFail, type VideoCopyReason } from './video-copy-errors.js';
-import { CopyWarnings, type VideoCopyValidation, type VideoCopyWarning, type VideoCopyDiagnosticCode } from './video-copy-diagnostics.js';
-import { trimCopyMoov } from './video-copy-moov.js';
+import { EncodedPacketSink, type Input, type InputVideoTrack, type TransformationMatrix } from 'mediabunny';
+import { checkAbort, fail, mediaError, positive } from './errors.js';
+import type { Mp4Target } from './output.js';
+import type { PcmAudio } from './pcm.js';
+import { copyFail } from './video-copy-errors.js';
+import { CopyWarnings, type VideoCopyValidation, type VideoCopyWarning } from './video-copy-diagnostics.js';
+import { copyInput, inspectCopyTrack, turn, type Boundary, type Record } from './video-copy-track.js';
+import { sampleAt, writeCopyOutput } from './video-copy-writer.js';
 export { VideoCopyError, type VideoCopyReason } from './video-copy-errors.js';
 export type { VideoCopyValidation, VideoCopyWarning, VideoCopyDiagnosticCode } from './video-copy-diagnostics.js';
 
@@ -62,12 +58,8 @@ export interface VideoCopyResult {
   videoCodec: 'h264'; audioCodec: 'aac' | null;
   width: number; height: number; displayWidth: number; displayHeight: number; rotation: number;
 }
-type Record = { tick: number; duration: number; sequence: number; bytes: number; key: boolean };
-type Boundary = VideoCopyBoundary & { index: number };
 type Span = { from: number; until: number; sourceTick: number; sourceEndTick: number; outputTick: number; lastCopied: number; lastPresentation: number };
 const freeze = <T extends object>(x: T): Readonly<T> => Object.freeze(x);
-const turn = () => new Promise<void>(resolve => setTimeout(resolve, 0));
-const sampleAt = (tick: number, rate: number, scale: number) => Number((BigInt(tick) * BigInt(rate) * 2n + BigInt(scale)) / (2n * BigInt(scale)));
 const rejectEncodingOptions = (options: object) => {
   for (const key of ['fps', 'width', 'height', 'videoBitrate', 'videoBitrateMode', 'videoQuantizer', 'videoHardwareAcceleration', 'renderFrame']) {
     if (key in options) copyFail('CONFLICTING_OPTIONS', `Video copy does not accept ${key}.`, 'INVALID_ARGUMENT');
@@ -100,98 +92,10 @@ export class VideoCopySession {
   }
   async #inspect(signal: AbortSignal, onProgress?: VideoCopyOperation['onProgress']): Promise<VideoCopyInfo> {
     checkAbort(signal); if (this.#info) return this.#info;
-    if (await this.#track.getCodec() !== 'avc') copyFail('CODEC', 'Video copy requires H.264/AVC.');
-    const container = await inspectCopyContainer(this.#file, this.#track.id, signal);
-    const scale = await this.#track.getTimeResolution();
-    if (!Number.isSafeInteger(scale) || scale < 1 || scale > 1_000_000) copyFail('TIMELINE', 'Unsupported track time resolution.');
-    const config = await this.#track.getDecoderConfig();
-    if (!config?.description) copyFail('CODEC', 'AVC decoder configuration is missing.');
-    const raw = config.description;
-    const description = ArrayBuffer.isView(raw) ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength).slice() : new Uint8Array(raw).slice();
-    const relaxed = this.#validation === 'container', warnings = new CopyWarnings();
-    let packetTime: number | undefined;
-    const unverified = (code: VideoCopyDiagnosticCode, message: string, reason?: VideoCopyReason) => {
-      if (!relaxed) copyProofFail(code, message, reason);
-      warnings.add(code, message, { time: packetTime });
-    };
-    if (relaxed) warnings.add('CONTAINER_SYNC_UNVERIFIED', 'Container sync samples are used without guaranteeing independently decodable cuts.');
-    // The validator is never disabled. NAL framing and SPS/PPS checks continue after every warning.
-    const validator = new AvcCopyValidator(description, relaxed ? unverified : undefined), sink = new EncodedPacketSink(this.#track);
-    const aspect = container.pixelAspectRatio ?? validator.pixelAspectRatio ?? { num: 1, den: 1 };
-    // Preserve the rational SAR. The input convenience display width rounds to whole pixels (e.g. 4:3 -> 213:160).
-    const aspectWidth = config.codedWidth! * aspect.num, aspectHeight = config.codedHeight! * aspect.den;
-    if (!Number.isSafeInteger(aspectWidth) || !Number.isSafeInteger(aspectHeight) || aspectWidth > 0xffffffff || aspectHeight > 0xffffffff) copyFail('DISPLAY_METADATA', 'Aspect ratio exceeds the supported range.');
-    config.displayAspectWidth = aspectWidth; config.displayAspectHeight = aspectHeight;
-    const records: Record[] = [], boundaries: Boundary[] = [];
-    let gopStart = 0, gopTick = 0, duration = 0, presentationEnd = 0;
-    const seenTicks = new Set<number>();
-    const finishGop = (end: number, eof = false) => {
-      if (!eof && end !== gopTick + duration) unverified('GOP_TIMING_MISMATCH', 'GOP decode durations and presentation boundaries disagree.', 'TIMELINE');
-      const sorted = records.slice(gopStart).sort((a, b) => a.tick - b.tick);
-      if (!sorted.length || sorted[0].tick !== gopTick || sorted.at(-1)!.tick >= end) unverified('GOP_PRESENTATION_CROSSING', 'Pictures cross an IDR presentation boundary.');
-      for (let i = 1; i < sorted.length; i++) if (sorted[i].tick <= sorted[i - 1].tick) copyFail('TIMELINE', 'Duplicate presentation timestamps.');
-      if (!relaxed) {
-        sorted.at(-1)!.duration = end - sorted.at(-1)!.tick;
-        records.at(-1)!.duration = end - sorted.at(-1)!.tick;
-      }
-    };
-    onProgress?.({ stage: 'inspecting', fraction: null, videoPackets: 0, audioSamples: 0 });
-    let packet = await sink.getFirstPacket();
-    while (packet) {
-      checkAbort(signal);
-      if (records.length >= 4_000_000 || packet.byteLength > 32 * 1024 * 1024) copyFail('LIMIT', 'Video copy index/packet limit exceeded.', 'RESOURCE_LIMIT');
-      const tick = Math.round(packet.timestamp * scale), length = Math.round(packet.duration * scale);
-      if (!Number.isSafeInteger(tick) || !Number.isSafeInteger(length) || !Number.isSafeInteger(tick + length) || tick < 0 || length <= 0 || Math.abs(packet.timestamp * scale - tick) > 1e-4
-        || Math.abs(packet.duration * scale - length) > 1e-4) copyFail('TIMELINE', 'Unsupported negative, fractional or zero packet timing.');
-      packetTime = packet.timestamp;
-      if (seenTicks.has(tick)) copyFail('TIMELINE', 'Duplicate presentation timestamps.');
-      seenTicks.add(tick);
-      const idr = validator.inspect(packet.data), key = relaxed ? packet.type === 'key' : idr;
-      if (idr !== (packet.type === 'key')) unverified('SYNC_IDR_MISMATCH', 'Sync-sample flag and IDR content disagree; open GOP is unsupported.');
-      if (!records.length && !key) copyFail('NO_SAFE_BOUNDARY', relaxed ? 'Video must begin with a container sync sample.' : 'Video must begin with an IDR picture.');
-      if (key) {
-        if (records.length && tick <= gopTick) copyFail('TIMELINE', 'Start boundaries must increase in presentation time.');
-        if (records.length) finishGop(tick);
-        gopStart = records.length; gopTick = tick; duration = 0;
-        const kind = relaxed ? 'sync' : 'idr';
-        boundaries.push({ id: `${kind}:${packet.sequenceNumber}`, time: tick / scale, tick, kind, index: records.length });
-      }
-      if (records.length && packet.sequenceNumber <= records.at(-1)!.sequence) copyFail('GOP_STRUCTURE', 'Invalid decode order or leading pictures.');
-      if (tick < gopTick) unverified('LEADING_PICTURE', 'Invalid decode order or leading pictures.');
-      records.push({ tick, duration: length, sequence: packet.sequenceNumber, bytes: packet.byteLength, key });
-      duration += length; presentationEnd = Math.max(presentationEnd, tick + length);
-      if (!Number.isSafeInteger(duration)) copyFail('TIMELINE', 'GOP duration exceeds integer precision.');
-      if (records.length % 128 === 0) { onProgress?.({ stage: 'inspecting', fraction: null, videoPackets: records.length, audioSamples: 0 }); await turn(); }
-      packet = await sink.getNextPacket(packet);
-    }
-    if (!records.length) copyFail('NO_SAFE_BOUNDARY', 'Video track is empty.');
-    let end = relaxed ? presentationEnd : gopTick + duration;
-    const lastPresentation = records.slice(gopStart).reduce((max, r) => Math.max(max, r.tick), gopTick);
-    if (container.editDuration !== null) {
-      const editedEnd = boundaries[0].tick + Math.round(container.editDuration * scale);
-      // A final edit may shorten the last displayed picture without removing any access units.
-      // Other trims require preroll/discard logic and are deliberately rejected.
-      if (editedEnd <= lastPresentation || editedEnd > end + Math.ceil(scale / container.movieScale)) copyFail('TIMELINE', 'The edit list discards pictures or extends the timeline.');
-      end = Math.min(end, editedEnd);
-    }
-    finishGop(end, true);
-    // The muxer derives DTS from sorted PTS. Its final decode sample therefore needs the final display interval.
-    if (!relaxed) records.at(-1)!.duration = end - lastPresentation;
-    boundaries.push({ id: 'eof', time: end / scale, tick: end, kind: 'eof', index: records.length });
-    const intervals = boundaries.slice(1).map((b, i) => (b.tick - boundaries[i].tick) / scale);
-    const matrix = await this.#track.getTransformationMatrix();
-    if (matrix.some(x => !Number.isFinite(x)) || matrix[6] !== 0 || matrix[7] !== 0 || matrix[8] !== 1) copyFail('DISPLAY_METADATA', 'Perspective transformation is unsupported.');
-    const info: VideoCopyInfo = freeze({ supported: true, validation: this.#validation, warnings: warnings.snapshot(), videoTrackId: this.#track.id, codec: 'h264', timeResolution: scale,
-      startTime: boundaries[0].time, endTime: end / scale, videoPackets: records.length,
-      width: await this.#track.getCodedWidth(), height: await this.#track.getCodedHeight(),
-      displayWidth: await this.#track.getDisplayWidth(), displayHeight: await this.#track.getDisplayHeight(),
-      rotation: await this.#track.getRotation(), pixelAspectRatio: freeze(aspect),
-      colorSpace: freeze({ ...config.colorSpace }), transformationMatrix: freeze([...matrix]),
-      boundaries: freeze(boundaries.map(({ index: _, ...b }) => freeze(b))),
-      keyframeInterval: freeze({ min: intervals.reduce((a, b) => Math.min(a, b), Infinity), max: intervals.reduce((a, b) => Math.max(a, b), 0), mean: (end - boundaries[0].tick) / scale / intervals.length }) });
-    checkAbort(signal);
-    this.#records = records; this.#boundaries = boundaries; this.#config = { ...config, description }; this.#matrix = [...matrix]; this.#info = info;
-    return info;
+    const data = await inspectCopyTrack(this.#file, this.#track, this.#validation, signal, onProgress);
+    this.#records = data.records; this.#boundaries = data.boundaries; this.#config = data.config;
+    this.#matrix = data.matrix; this.#info = data.info;
+    return data.info;
   }
   async findBoundaries(time: number, options: VideoCopyOperation = {}) {
     const info = await this.inspect(options);
@@ -273,73 +177,8 @@ export class VideoCopySession {
   async #export(o: VideoCopyExportOptions, signal: AbortSignal): Promise<VideoCopyResult> {
     const spans = this.#plans.get(o.plan), info = this.#info;
     if (!spans || !info) copyFail('PLAN_MISMATCH', 'Use an unchanged plan from this open session.', 'INVALID_ARGUMENT');
-    const plan = o.plan, audio = o.audio?.mode === 'pcm' ? o.audio : undefined;
-    if (o.audio && !['pcm', 'none'].includes(o.audio.mode)) fail('INVALID_ARGUMENT', 'Unknown audio mode.');
-    if (audio) {
-      positive(audio.sampleRate, 'audio.sampleRate', true); positive(audio.channels, 'audio.channels', true); positive(audio.bitrate, 'audio.bitrate', true);
-      if (audio.codec !== undefined && audio.codec !== 'aac') fail('INVALID_ARGUMENT', 'Video copy accepts AAC audio only.');
-      if (plan.audioSampleRate !== audio.sampleRate || typeof audio.blocks !== 'function') copyFail('PCM_FORMAT', 'Plan sample rate and PCM supplier must match the audio configuration.', 'INVALID_ARGUMENT');
-      if (!await canEncodeAudio('aac', { sampleRate: audio.sampleRate, numberOfChannels: audio.channels, bitrate: audio.bitrate })) fail('UNSUPPORTED', 'AAC is unavailable for this exact configuration. Enable the AAC fallback with matching sampleRate, channels and audioBitrate.');
-    }
-    const target = o.target ?? { kind: 'blob' };
-    if (target.kind === 'blob') positive(target.maxBytes ?? 256 * 1024 * 1024, 'maxBytes', true);
-    else if (target.kind !== 'stream' || !target.stream || target.stream.locked) fail('INVALID_ARGUMENT', 'Expected an unlocked positioned stream.');
-    checkAbort(signal);
-    const store = target.kind === 'blob' ? new PagedBytes(target.maxBytes ?? 256 * 1024 * 1024) : undefined;
-    const destination = target.kind === 'stream' ? target.stream.getWriter() : undefined;
-    const readController = new AbortController(), abortRead = () => readController.abort();
-    signal.addEventListener('abort', abortRead, { once: true });
-    let ended = false, bytes = 0, videoBytes = 0, videoPackets = 0, audioSamples = 0;
-    let iterator: AsyncIterator<PcmAudio> | undefined, pendingRead: Promise<IteratorResult<PcmAudio>> | undefined;
-    let block: PcmAudio | undefined, offset = 0, exhausted = false, output: Output | undefined;
-    let movie: { data: Uint8Array; position: number } | undefined;
-    const progress = (stage: VideoCopyProgress['stage']) => o.onProgress?.({ stage, fraction: stage === 'complete' ? 1 : Math.min(.99, .99 * videoPackets / plan.videoPackets), videoPackets, audioSamples });
-    const endDestination = async (error?: unknown) => {
-      if (ended) return; ended = true;
-      if (destination) try { if (error) await destination.abort(error); else await destination.close(); } finally { destination.releaseLock(); }
-    };
-    try {
-      output = new Output({ format: new Mp4OutputFormat({ fastStart: false, onMoov: (data, position) => { movie = { data, position }; } }), target: new StreamTarget(new WritableStream<PositionedWrite>({
-        async write(command) { checkAbort(signal); if (store) store.write(command); else await destination!.write(command); bytes = Math.max(bytes, command.position + command.data.length); },
-      }), { chunked: true, chunkSize: 1024 * 1024 }) });
-      const video = new EncodedVideoPacketSource('avc');
-      // This is a tick grid, NOT a requested display fps. Every original timestamp is already on this grid.
-      // 1.61.0 derives MP4 timescale from this metadata; no frames are created/dropped or resampled here.
-      output.addVideoTrack(video, { decoderConfig: this.#config!, transformationMatrix: this.#matrix!, frameRate: info.timeResolution });
-      const audioSource = audio ? new AudioSampleSource({ codec: 'aac', bitrate: audio.bitrate }) : undefined;
-      if (audioSource) output.addAudioTrack(audioSource);
-      await output.start(); checkAbort(signal);
-      if (audio) iterator = audio.blocks(readController.signal)[Symbol.asyncIterator]();
-      const nextBlock = async () => {
-        pendingRead = Promise.resolve(iterator!.next());
-        const next = await abortable(pendingRead, signal); pendingRead = undefined; checkAbort(signal);
-        if (next.done) { exhausted = true; block = undefined; return; }
-        validatePcm(next.value);
-        if (next.value.sampleRate !== audio!.sampleRate || next.value.numberOfChannels !== audio!.channels) copyFail('PCM_FORMAT', 'PCM rate/channels changed.', 'INVALID_ARGUMENT');
-        if (next.value.length > audio!.sampleRate * 10) copyFail('LIMIT', 'Supply PCM blocks of at most 10 seconds.', 'RESOURCE_LIMIT');
-        if (audioSamples + next.value.length > plan.audioSamples!) copyFail('PCM_LENGTH', 'PCM exceeds the planned sample count.', 'INVALID_ARGUMENT');
-        block = next.value; offset = 0;
-      };
-      const appendUntil = async (until: number) => {
-        if (!audio || !audioSource) return;
-        until = Math.min(until, plan.audioSamples!);
-        while (audioSamples < until) {
-          checkAbort(signal);
-          if (!block || offset === block.length) await nextBlock();
-          if (exhausted) copyFail('PCM_LENGTH', 'PCM ended before the planned sample count.', 'INVALID_ARGUMENT');
-          const count = Math.min(4096, until - audioSamples, block!.length - offset), data = new Float32Array(count * audio.channels);
-          for (let ch = 0; ch < audio.channels; ch++) {
-            const values = block!.channelData[ch].subarray(offset, offset + count);
-            if (values.some(x => !Number.isFinite(x))) copyFail('PCM_FORMAT', 'PCM values must be finite.', 'INVALID_ARGUMENT');
-            data.set(values, ch * count);
-          }
-          const sample = new AudioSample({ data, format: 'f32-planar', sampleRate: audio.sampleRate, numberOfChannels: audio.channels,
-            timestamp: (audioSamples - aacPrimingSamples()) / audio.sampleRate });
-          try { await audioSource.add(sample); } finally { sample.close(); }
-          checkAbort(signal); audioSamples += count; offset += count;
-        }
-      };
-      const sink = new EncodedPacketSink(this.#track); let horizon = 0;
+    const result = await writeCopyOutput(o, signal, this.#config!, this.#matrix!, info.timeResolution, async writer => {
+      const sink = new EncodedPacketSink(this.#track);
       for (const span of spans) {
         let packet = await sink.getKeyPacket(span.sourceTick / info.timeResolution);
         for (let i = span.from; i < span.until; i++) {
@@ -352,43 +191,15 @@ export class VideoCopySession {
           }
           const tick = span.outputTick + record.tick - span.sourceTick;
           const duration = this.#recordDuration(record, i, span);
-          await video.add(packet.clone({ timestamp: tick / info.timeResolution, duration: duration / info.timeResolution }), { decoderConfig: this.#config! });
-          checkAbort(signal); videoPackets++; videoBytes += packet.data.byteLength;
-          horizon = Math.max(horizon, tick + duration);
-          if (audio) await appendUntil(sampleAt(horizon, audio.sampleRate, info.timeResolution));
-          if (videoPackets % 128 === 0) { progress('copying'); await turn(); }
+          await writer.video(packet.clone({ timestamp: tick / info.timeResolution, duration: duration / info.timeResolution }));
           if (i + 1 < span.until) packet = await sink.getNextPacket(packet);
         }
       }
-      if (audio) {
-        await appendUntil(plan.audioSamples!);
-        if (block && offset !== block.length) copyFail('PCM_LENGTH', 'PCM exceeds the planned sample count.', 'INVALID_ARGUMENT');
-        await nextBlock(); if (!exhausted) copyFail('PCM_LENGTH', 'PCM has extra blocks.', 'INVALID_ARGUMENT');
-      }
-      video.close(); audioSource?.close(); progress('finalizing'); checkAbort(signal);
-      await output.finalize(); checkAbort(signal);
-      if (!movie || movie.position + movie.data.length !== bytes) copyFail('CONTAINER', 'Expected final moov box at end of output.');
-      const patched = { type: 'write' as const, data: trimCopyMoov(movie.data, plan.duration), position: movie.position };
-      if (store) store.write(patched); else await destination!.write(patched);
-      bytes = Math.max(bytes, patched.position + patched.data.length); checkAbort(signal);
-      await endDestination(); checkAbort(signal);
-      const result: VideoCopyResult = { videoMode: 'copy', validation: this.#validation, warnings: plan.warnings,
-        omittedVideoPackets: plan.omittedVideoPackets, adjustedVideoPackets: plan.adjustedVideoPackets,
-        plan, duration: plan.duration, blob: store?.blob() ?? null, bytes,
-        videoBytes, averageVideoBitrate: videoBytes * 8 / plan.duration, videoPackets, audioSamples, videoCodec: 'h264', audioCodec: audio ? 'aac' : null,
-        width: info.width, height: info.height, displayWidth: info.displayWidth, displayHeight: info.displayHeight, rotation: info.rotation };
-      progress('complete'); return result;
-    } catch (error) {
-      readController.abort();
-      try { await output?.cancel(); } catch { /* Original error wins. */ }
-      try { await endDestination(error); } catch { /* Original error wins. */ }
-      store?.clear(); checkAbort(signal); throw mediaError(error, 'ENCODE_FAILED');
-    } finally {
-      readController.abort(); signal.removeEventListener('abort', abortRead);
-      // Do not call return concurrently with a pending next. Non-cooperative suppliers may delay this await.
-      try { await pendingRead; } catch { /* Original error wins. */ }
-      try { await iterator?.return?.(); } catch { /* Do not replace a media error. */ }
-    }
+    });
+    return { ...result, videoMode: 'copy', validation: this.#validation, warnings: o.plan.warnings,
+      omittedVideoPackets: o.plan.omittedVideoPackets, adjustedVideoPackets: o.plan.adjustedVideoPackets,
+      plan: o.plan, duration: o.plan.duration, videoCodec: 'h264', audioCodec: o.audio?.mode === 'pcm' ? 'aac' : null,
+      width: info.width, height: info.height, displayWidth: info.displayWidth, displayHeight: info.displayHeight, rotation: info.rotation };
   }
   async close(): Promise<void> {
     this.#closing = true; this.#controller?.abort();
@@ -401,7 +212,7 @@ export async function openVideoCopy(file: Blob, options: { videoTrackId?: number
   checkAbort(options.signal);
   if (options.validation !== undefined && !['strict', 'container'].includes(options.validation)) fail('INVALID_ARGUMENT', 'Unknown video copy validation mode.');
   if (!(file instanceof Blob) || !file.size) fail('INVALID_ARGUMENT', 'Expected a nonempty MP4 Blob/File.');
-  const input = new Input({ formats: [MP4], source: new BlobSource(file, { maxCacheSize: 8 * 1024 * 1024 }) });
+  const input = copyInput(file);
   try {
     const tracks = await input.getVideoTracks(); checkAbort(options.signal);
     const track = options.videoTrackId === undefined ? tracks[0] : tracks.find(t => t.id === options.videoTrackId);

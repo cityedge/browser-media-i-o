@@ -10,4 +10,5 @@ export { createMp4Writer, renderMp4, Mp4WriterError, type WriterOperation, type 
 export type { MediaReader } from './reader.js';
 export type { PcmAudio, PcmBlock } from './pcm.js';
 export * from './video-copy.js';
+export * from './video-concat.js';
 export type { ReadOptions, RangeReadOptions, AudioReadOptions, RequestedVideoFrame } from './input-core.js';

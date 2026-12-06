@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Browser Media I/O — MP4 concat</title>
+<link rel="stylesheet" href="../local/style.css">
+<main><header><h1 data-en="Join MP4 clips" data-ja="MP4クリップを結合"></h1><select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select></header>
+<section><label><span data-ja="クリップを順に追加（同じ素材も再追加できます）" data-en="Add clips in sequence (repeat selections allowed)"></span><input id="files" type="file" accept=".mp4,video/mp4" multiple></label>
+<ol id="clips"></ol><button id="clear" data-ja="一覧をクリア" data-en="Clear list"></button></section>
+<section><label><span data-ja="音声" data-en="Audio"></span><select id="mode"><option value="copy" data-ja="元のAACを保持" data-en="Copy original AAC"></option><option value="pcm" data-ja="音楽に差し替え" data-en="Replace with music"></option><option value="none" data-ja="音声なし" data-en="No audio"></option></select></label>
+<label id="musicLabel" hidden><span data-ja="差し替え音源（WAV / MP3）" data-en="Replacement music (WAV / MP3)"></span><input id="music" type="file" accept=".wav,.mp3"></label></section>
+<section><button id="plan" data-ja="結合計画を確認" data-en="Inspect and plan"></button><button id="blob" data-ja="MP4を作成" data-en="Create MP4"></button><button id="stream" data-ja="ファイルへ直接保存" data-en="Save directly to file"></button><button id="cancel" data-ja="中止" data-en="Cancel"></button>
+<a id="download" hidden download="music-video.mp4" data-ja="MP4を保存" data-en="Download MP4"></a><pre id="status" role="status"></pre></section></main>
+<script src="../../browser-media-io.js"></script><script src="../video-copy/pcm.js"></script><script src="app.js"></script></html>

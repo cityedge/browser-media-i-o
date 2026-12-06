@@ -21,11 +21,13 @@ function setDuration(b: Uint8Array<ArrayBuffer>, offset: number, value: number) 
   if (b[8] === 1) v.setBigUint64(offset, BigInt(value));
   else { if (value > 0xffffffff) copyFail('LIMIT', 'Output duration exceeds MP4 v0 header.', 'RESOURCE_LIMIT'); v.setUint32(offset, value); }
 }
-export function trimCopyMoov(data: Uint8Array, duration: number): Uint8Array<ArrayBuffer> {
+export function trimCopyMoov(data: Uint8Array, duration: number, presentation?: { scale: number; ticks: number }): Uint8Array<ArrayBuffer> {
   const items = children(data.slice()), mvhd = items.find(x => x.type === 'mvhd')!;
   if (!mvhd) copyFail('CONTAINER', 'Missing output movie header.');
-  const movieView = new DataView(mvhd.bytes.buffer), scale = movieView.getUint32(mvhd.bytes[8] === 1 ? 28 : 20);
-  const ticks = Math.round(duration * scale);
+  const movieView = new DataView(mvhd.bytes.buffer), scaleOffset = mvhd.bytes[8] === 1 ? 28 : 20;
+  // mvhd, all tkhd durations and all edit durations below use this one movie clock.
+  if (presentation) movieView.setUint32(scaleOffset, presentation.scale);
+  const ticks = presentation?.ticks ?? Math.round(duration * movieView.getUint32(scaleOffset));
   setDuration(mvhd.bytes, mvhd.bytes[8] === 1 ? 32 : 24, ticks);
   for (const item of items.filter(x => x.type === 'trak')) {
     const track = children(item.bytes), tkhd = track.find(x => x.type === 'tkhd')!;

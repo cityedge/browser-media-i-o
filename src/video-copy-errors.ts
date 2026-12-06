@@ -3,7 +3,7 @@ import type { VideoCopyDiagnosticCode } from './video-copy-diagnostics.js';
 
 export type VideoCopyReason = 'CONTAINER' | 'CODEC' | 'CONFIGURATION_CHANGE' | 'GOP_STRUCTURE'
   | 'DISPLAY_METADATA' | 'TIMELINE' | 'NO_SAFE_BOUNDARY' | 'EMPTY_RANGE' | 'INVALID_RANGE'
-  | 'PLAN_MISMATCH' | 'PCM_LENGTH' | 'PCM_FORMAT' | 'CONFLICTING_OPTIONS' | 'LIMIT';
+  | 'PLAN_MISMATCH' | 'PCM_LENGTH' | 'PCM_FORMAT' | 'CONFLICTING_OPTIONS' | 'LIMIT' | 'AAC_PRIMING' | 'AAC_SAMPLE_GROUP';
 export class VideoCopyError extends MediaError {
   readonly severity = 'error';
   constructor(code: MediaErrorCode, public readonly reason: VideoCopyReason, message: string,

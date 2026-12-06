@@ -1,6 +1,6 @@
 # APIと動作契約（0.2.1）
 
-0.6.0で追加したコピー専用APIは[映像コピーの仕様](VIDEO_COPY.md)を参照してください。既存の再圧縮APIとは別の出力経路です。
+単一MP4の区間編集は [openVideoCopy](VIDEO_COPY.md)、複数MP4の全長配置・音声コピー・差し替えは [openVideoConcat](VIDEO_CONCAT.md) を参照してください。
 
 独立したMP3出力モジュール（`browser-media-io/mp3`）の仕様は [MP3.md](MP3.md) を参照してください。
 
