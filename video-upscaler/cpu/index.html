@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPU 2× Upscaler</title>
+<style>
+:root{color-scheme:dark;background:#14171c;color:#ebeded;font:16px/1.5 system-ui,sans-serif}
+body{max-width:1060px;margin:auto;padding:24px}header,.controls{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(22px,4vw,36px)}label{display:inline-flex;gap:.6rem;align-items:center}
+button,select,input::file-selector-button{font:inherit;color:inherit;background:#242b31;border:1px solid #53616b;padding:.4rem .7rem;border-radius:.4rem}
+button{cursor:pointer}input[type=file]{max-width:100%}#view{margin:18px 0;background:#0a0c0f;overflow:auto;max-height:70vh}
+canvas,video{display:block;width:100%;height:auto}#position{width:min(36vw,28rem)}#note{color:#bcc8cd}a{color:#a3dcff}[hidden]{display:none!important}
+</style>
+<header><h1 data-en="CPU 2× upscaler">CPU 2倍アップスケーラー</h1><button id="lang">English</button></header>
+<p><label><span data-en="Image or MP4 video">画像・MP4動画</span><input id="file" type="file" accept="image/*,video/mp4,.mp4,.m4v"></label></p>
+<div class="controls">
+<label><span data-en="Sharpness">シャープネス</span><select id="sharpness"><option value="0" data-en="Off">オフ</option><option value="1" data-en="Low">弱</option><option value="2" data-en="Medium">中</option><option value="4" data-en="High">強</option></select></label>
+<label><span data-en="View">表示</span><select id="mode"><option value="adjusted" data-en="Current settings">設定した画像</option><option value="split" data-en="Compare · off / current">比較・左オフ／右設定値</option><option value="base" data-en="Off">オフのみ</option></select></label>
+<label id="wipe" hidden><span data-en="Divider">境界</span><input id="cut" type="range" min="0" max="100" value="50"></label>
+<label><span data-en="Zoom">倍率</span><select id="zoom"><option value="fit" data-en="Fit">全体</option><option value="1">100%</option><option value="2">200%</option></select></label>
+<button id="save" data-en="Save adjusted PNG">設定した画像をPNG保存</button></div>
+<section id="motion" hidden>
+<p class="controls"><button id="back" data-en="Previous frame">前のコマ</button><label><span data-en="Position">位置</span><input id="position" type="range" min="0" max="0" value="0" step="1"></label><button id="forward" data-en="Next frame">次のコマ</button><output id="clock"></output></p>
+<p class="controls"><label><span data-en="Playback range">再生区間</span><select id="span"><option value="2" data-en="2 s from here">現在位置から2秒</option><option value="5" data-en="5 s from here">現在位置から5秒</option><option value="all" data-en="Entire video">全編</option></select></label><button id="prepare" data-en="Prepare and play">処理して等速再生</button><button id="cancel" disabled data-en="Cancel">中止</button><a id="mp4" hidden download="cpu-2x.mp4" data-en="Save playback MP4">再生用MP4を保存</a></p></section>
+<div id="view" hidden><canvas id="screen"></canvas><video id="player" controls playsinline hidden></video></div><p id="note" role="status"></p>
+<script src="vendor/browser-media-io/browser-media-io.js"></script><script src="export-mp4.js"></script>
+<script src="cpu-video-2x.js"></script><script src="motion.js"></script><script src="still.js"></script></html>
