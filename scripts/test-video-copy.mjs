@@ -158,7 +158,9 @@ try {
     const pulses=[];let active=false;
     for(let i=0;i<pcm.length/8-240;i+=240){let energy=0;for(let j=i;j<i+240;j++)energy+=pcm.readFloatLE(j*8)**2;const now=Math.sqrt(energy/240)>.1;if(now&&!active)pulses.push(i/48000);active=now;}
     assert.equal(pulses.length,audioResult.markers.length);
-    pulses.forEach((t,i)=>assert.ok(Math.abs(t-audioResult.markers[i])<=.025,`AAC timing ${audioResult.backend}: ${t} != ${audioResult.markers[i]}`));
+    // One analysis window for the pinned extension; a duplicated AAC frame shift is ~21 ms.
+    const tolerance = audioResult.backend === 'wasm' ? 0.005001 : 0.025;
+    pulses.forEach((t,i)=>assert.ok(Math.abs(t-audioResult.markers[i])<=tolerance,`AAC timing ${audioResult.backend}: ${t} != ${audioResult.markers[i]}`));
     const videoProbe=probe(target),videoExpected=probe(avc).packets.filter(p=>+p.pts_time>=1&&+p.pts_time<3||+p.pts_time>=4);
     assert.deepEqual(videoProbe.packets.map(p=>p.data_hash),videoExpected.map(p=>p.data_hash));
     const summary=JSON.parse(execFileSync(process.env.FFPROBE_PATH||'ffprobe',['-v','error','-show_streams','-show_format','-of','json',target]).toString());

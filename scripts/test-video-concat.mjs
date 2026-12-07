@@ -7,6 +7,7 @@ import { Input, BlobSource, MP4, EncodedPacketSink, EncodedVideoPacketSource, En
   BufferTarget, Output, Mp4OutputFormat } from 'mediabunny';
 import { openVideoConcat, VideoConcatError } from '../dist/index.js';
 import { ffmpeg } from './generate-fixtures.mjs';
+import { boxes } from './generate-stream-fixtures.mjs';
 
 const dir = path.resolve('tests/tmp/video-concat');
 await mkdir(dir, { recursive: true });
@@ -29,7 +30,18 @@ for (const [name, color, hz, channels] of [['a','red',440,1],['b','blue',880,1],
     for await (const packet of new EncodedPacketSink(at).packets()) {
       await audio.add(packet.clone({timestamp:i*1024/48000,duration:1024/48000})); if (++i===150) break;
     }
-    assert.equal(i,150); await output.finalize(); await writeFile(file(name),new Uint8Array(output.target.buffer));
+    assert.equal(i,150); await output.finalize();
+    const bytes = Buffer.from(output.target.buffer);
+    if (name === 'a') await writeFile(file('a-roll'), bytes);
+    // Reproduce the 0.8.0 synthetic fixture with no declared sample groups. Keep the
+    // unmodified 1.64 muxer output above as a separate strict-rejection case.
+    const groups = boxes(bytes).filter(b => b.type === 'sgpd' || b.type === 'sbgp');
+    assert.deepEqual(groups.map(b => b.type).sort(), ['sbgp', 'sgpd']);
+    for (const { at } of groups) {
+      assert.equal(bytes.toString('ascii', at + 12, at + 16), 'roll');
+      bytes.write('free', at + 4, 'ascii');
+    }
+    await writeFile(file(name), bytes);
   } finally { input.dispose(); }
 }
 ffmpeg(['-i',file('a'),'-an','-c:v','copy',file('silent')]);
@@ -59,6 +71,8 @@ await assert.rejects(planned(['a','silent']),errorAt('AUDIO_PRESENCE',1));
 await assert.rejects(planned(['a','stereo']),errorAt('AAC_CONFIG',1));
 await assert.rejects(planned(['a','mp3']),errorAt('AUDIO_CODEC',1));
 await assert.rejects(planned(['a','a-encoded']),errorAt('AAC_PRIMING',1));
+await assert.rejects(planned(['a','a-roll']),errorAt('AAC_SAMPLE_GROUP',1));
+assert.equal((await planned(['a-roll'], {audioMode:'none'})).audioCodec, null);
 await assert.rejects(planned(['a','small'],{audioMode:'none'}),errorAt('VIDEO_DIMENSIONS',1));
 assert.equal((await planned(['mp3','silent'],{audioMode:'pcm',audioSampleRate:48000})).audioSamples,307200);
 assert.equal((await planned(['mp3','silent'],{audioMode:'none'})).audioCodec,null);

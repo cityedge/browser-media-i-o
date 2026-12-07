@@ -41,7 +41,7 @@ AACとMP3の入口は引き続き `/aac` と `/mp3` です。
 この関数自体は公開API版ですが、ルートのモジュールグラフには従来アダプターも存在します。
 内部接続コードの読み込み自体を避けるアプリは、`browser-media-io/public` に統一してください。
 
-Mediabunnyの依存は、従来APIと共存するこのパッケージでは引き続き1.61.0に固定します。
+Mediabunnyの依存は、従来APIと共存するこのパッケージでは引き続き1.64.0に固定します。
 公開API版の追加は任意バージョンへの互換保証ではありません。依存を更新する場合の検証範囲は別途判断します。
 以下の共通API例はルートを使っています。/publicへ置き換えた場合、終了保証はこの節の契約になります。
 
@@ -161,13 +161,17 @@ openMediaのsignalは入力全体の寿命で、abortすると入力と未解放
 closeは反復可能ですが入力の再利用はできません。進行中readerのreturnも待ってください。
 入力closeは、既に返されたPCM配列／AudioBufferやtoVideoFrameの別所有フレームまでは閉じません。
 
-Mediabunny 1.61.0のreturn単体では背景デコーダー終了を待てないため、内部の二つのinstance hookを
+Mediabunny 1.64.0のreturn単体では背景デコーダー終了を待てないため、内部の二つのinstance hookを
 `src/decoder-session.ts` で限定的に接続しています。この処理は従来のopenMediaだけが使います。
 /publicは `src/public-decoder-session.ts` から公開iterator.returnだけを呼びます。
 実際のdecoder.closeの観測と、別タスクを残さないパケット逐次取得を組み合わせています。
-依存は1.61.0へ完全固定し、更新時には初期化中／next待機中／yield中の中止・再開テストを必須とします。
+依存は1.64.0へ完全固定し、更新時には初期化中／next待機中／yield中の中止・再開テストを必須とします。
 
 ### PCMの所有権とWorker
+
+MP3入力では、Mediabunnyが認識するXing／Info内のエンコーダー情報（LAME・Lavc・Lavf）に従い、先頭遅延をパケット時刻に反映します。パケット走査時の `track.startTime` は負になり得ます。`audioPcmBlocks({ start: 0 })` は時刻0からのPCMを返します。利用アプリによる先頭遅延の二重補正に注意してください。
+
+末尾にはMP3の最終フレームのパディングが含まれる場合があります。原音のサンプル数が既知で、長さを正確に合わせる用途では、元のサンプルレートを使い `end: originalSampleCount / sampleRate` を指定できます。タグのない素材からは本来の先頭遅延や末尾の位置を確定できません。[素材別の照合結果](VALIDATION_0.8.1.md)
 
 ```ts
 interface PcmAudio {
@@ -304,14 +308,13 @@ import { enableAacFallback } from 'browser-media-io/aac';
 await enableAacFallback({ sampleRate: 48000, channels: 2 });
 ```
 
-別途 `npm install --save-exact mediabunny@1.61.0 @mediabunny/aac-encoder@1.61.0` が必要です。
-本体と拡張が同じMediabunnyを使用するよう、利用アプリでも1.61.0へ完全固定してください。
+別途 `npm install --save-exact mediabunny@1.64.0 @mediabunny/aac-encoder@1.64.0` が必要です。
+本体と拡張が同じMediabunnyを使用するよう、利用アプリでも1.64.0へ完全固定してください。
 異なる版が別々にインストールされると、拡張の登録が本体へ反映されずUNSUPPORTEDになる場合があります。ネイティブAAC対応なら `native`、
 非対応なら拡張を動的ロードして登録し `wasm` を返します。登録はそのJS実行領域で共有されます。
 メインのエントリーポイントはこの拡張を自動ロードしません。AACから別のコーデックへの自動変更もありません。
 拡張のWASMは配布パッケージに含まれ、実行時にFFmpegサーバーや外部サービスを呼びません。
-固定した拡張バージョン1.61.0のAAC先頭遅延（1024サンプル）は出力タイムスタンプで補正し、
-MP4の編集リストで除去します。ネイティブAACにはこの補正を適用しません。拡張を更新する際は同期テストも必要です。
+AAC拡張1.64.0はエンコーダーの先頭遅延を含むパケット時刻を返します。PCMはサンプル0から供給し、MP4の編集リストで先頭遅延を除去します。
 
 ## 低レベルの書き出し
 

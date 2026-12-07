@@ -28,6 +28,8 @@ try {
 
 copyの同期基準はMP4の有効再生区間です。AACのプリロール、先頭遅延を除くedit、末尾パディング、サンプルグループ、オフセット、独自のギャップレス情報、未対応のAAC拡張は拒否します。各素材単独で再生可能でも、独立したエンコーダーの補正が結合境界ごとに必要な場合があります。途中でPCMや音声なしへ自動切替することはありません。同じセッションで利用者が明示的に別モードを選び再計画できます。
 
+Mediabunny 1.64.0のMP4出力には、AACの復号時に先行パケットを必要とすることを示す `roll` サンプルグループが付く場合があります。この出力を再度 `copy` の入力に使う場合も同じ検査を行います。先頭遅延など他の不一致がなく、サンプルグループだけが理由の場合は `AAC_SAMPLE_GROUP` と対象の `clipIndex` が返ります。
+
 素材に起因する失敗は `VideoConcatError` の `code`, `reason`, `clipIndex`（0始まり）, `placementId`, `sourceId` で判別します。主なreasonは VIDEO_TRACK_COUNT、VIDEO_DIMENSIONS、AVC_CONFIG、DISPLAY_METADATA、TIME_RESOLUTION、AUDIO_PRESENCE、AUDIO_TRACK_COUNT、AUDIO_CODEC、AAC_CONFIG、AAC_PRIMING、AAC_SAMPLE_GROUP、AAC_TIMELINE、AAC_ALIGNMENT と既存映像検査の診断コードです。
 
 Window／Dedicated Worker対応。進捗のstageはinspecting、copying、finalizing、completeで、clipIndexとplacementIdを伴います。保存先は位置指定writeに対応するWritableStream。書き込みとcloseを待った後にcompleteを通知します。Blob出力は既定256 MiB上限で、出力サイズ分のメモリが必要です。直接保存時は入力を配置ごとに開き、読み終えたら破棄し、圧縮データを一括保持しません。中止にはAbortSignalを渡し、再操作は前のPromiseの終了を待ちます。

@@ -104,7 +104,8 @@ test('image + false-duration MP3 + SRT uses decoded length and burns captions at
   await ready(page);
   await expect(page.locator('#duration')).toHaveValue('10');
   await expect(page.locator('#sound-info')).toContainText('480,000 samples');
-  await expect(page.locator('#sound-info')).toContainText('ヘッダーは5.016 秒');
+  // Xing reports 5.016 s before the 1,105-sample priming correction at 48 kHz.
+  await expect(page.locator('#sound-info')).toContainText('ヘッダーは4.993 秒');
   await page.locator('#duration').fill('1.1');
   await page.locator('#srt-file').setInputFiles({
     name: 'captions.srt',

@@ -3,7 +3,7 @@ import { AudioSampleSink, VideoSampleSink, EncodedPacketSink, type AudioSample, 
 import { fail } from './errors.js';
 
 /**
- * Mediabunny 1.61.0's iterator.return() wakes its producer but does not join it.
+ * Mediabunny 1.64.0's iterator.return() wakes its producer but does not join it.
  * Isolate the two version-specific instance hooks here (no globals or dependency edits).
  * Observe the real decoder.close(), and use demand-driven packet traversal so no
  * detached packet-prefetch task survives that close. Keep the dependency exactly pinned.
@@ -17,7 +17,7 @@ export function decoderSession<T extends AudioSample | VideoSample>(sink: AudioS
   };
   const hooks = sink as unknown as Hooks;
   if (typeof hooks._createDecoder !== 'function' || typeof hooks._createPacketSink !== 'function') {
-    fail('UNSUPPORTED', 'Decoder lifetime adapter requires Mediabunny 1.61.0.');
+    fail('UNSUPPORTED', 'Decoder lifetime adapter requires Mediabunny 1.64.0.');
   }
   const originalDecoder = hooks._createDecoder.bind(sink);
   let closed = Promise.resolve();

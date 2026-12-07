@@ -68,8 +68,20 @@ test('audioBlocks clips a requested interval exactly at PCM sample boundaries', 
   for (let i = 1; i < result.length; i++) expect(result[i].timestamp).toBeCloseTo(result[i - 1].timestamp + result[i - 1].samples / 48000, 6);
 });
 
-for (const streaming of [false, true]) {
-  test(`Canvas plus WAV produces H.264/AAC MP4; stream=${streaming}`, async ({ page }, testInfo) => {
+for (const mode of ['blob', 'stream', 'forced AAC extension']) {
+  test(`Canvas plus WAV produces H.264/AAC MP4 (${mode})`, async ({ page }, testInfo) => {
+    const streaming = mode === 'stream';
+    if (mode === 'forced AAC extension') {
+      const backend = await page.evaluate(async () => {
+        if (typeof AudioEncoder !== 'undefined') {
+          const original = AudioEncoder.isConfigSupported.bind(AudioEncoder);
+          AudioEncoder.isConfigSupported = config => config.codec.startsWith('mp4a')
+            ? Promise.resolve({ supported: false, config }) : original(config);
+        }
+        return window.mediaHarness.api.enableAacFallback({ width: 320, height: 180 });
+      });
+      expect(backend).toBe('wasm');
+    }
     const [download, result] = await Promise.all([
       page.waitForEvent('download'),
       page.evaluate(streaming => window.mediaHarness.synthetic(streaming), streaming),

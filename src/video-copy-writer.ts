@@ -3,7 +3,6 @@ import { AudioSample, AudioSampleSource, EncodedAudioPacketSource, EncodedVideoP
 import { abortable, checkAbort, fail, mediaError, positive } from './errors.js';
 import { PagedBytes, type Mp4Target, type PositionedWrite } from './output.js';
 import { validatePcm, type PcmAudio } from './pcm.js';
-import { aacPrimingSamples } from './aac-state.js';
 import { trimCopyMoov } from './video-copy-moov.js';
 import { copyFail } from './video-copy-errors.js';
 import { turn } from './video-copy-track.js';
@@ -55,7 +54,7 @@ export async function writeCopyOutput(o: CopyWriterOptions, signal: AbortSignal,
     }), { chunked: true, chunkSize: 1024 * 1024 }) });
     const video = new EncodedVideoPacketSource('avc');
     // This is a tick grid, NOT a requested display fps. Every original timestamp is already on this grid.
-    // 1.61.0 derives MP4 timescale from this metadata; no frames are created/dropped or resampled here.
+    // 1.64.0 derives MP4 timescale from this metadata; no frames are created/dropped or resampled here.
     output.addVideoTrack(video, { decoderConfig: config, transformationMatrix: matrix, frameRate: timeResolution });
     const audioSource = audio ? new AudioSampleSource({ codec: 'aac', bitrate: audio.bitrate }) : undefined;
     if (audioSource) output.addAudioTrack(audioSource);
@@ -87,7 +86,7 @@ export async function writeCopyOutput(o: CopyWriterOptions, signal: AbortSignal,
           data.set(values, ch * count);
         }
         const sample = new AudioSample({ data, format: 'f32-planar', sampleRate: audio.sampleRate, numberOfChannels: audio.channels,
-          timestamp: (audioSamples - aacPrimingSamples()) / audio.sampleRate });
+          timestamp: audioSamples / audio.sampleRate });
         try { await audioSource.add(sample); } finally { sample.close(); }
         checkAbort(signal); audioSamples += count; offset += count;
       }

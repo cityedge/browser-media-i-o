@@ -6,14 +6,16 @@
 複数MP4を順に結合する例は `examples/video-concat/index.html` です。APIと音声コピーの条件は同梱の `VIDEO_CONCAT.md` にあります。
 
 0.7.1では、MP4の保存進捗・エラー診断を追加しました。
-組み込み用ZIPは`browser-media-io-browser-0.8.0.zip`です。
+組み込み用ZIPは`browser-media-io-browser-0.8.1.zip`です。
+
+0.8.1のMP3入力では、対応タグに記録された先頭遅延を反映します。アプリで手動補正していた場合は二重に差し引かないようにしてください。末尾のパディングは素材ごとに異なります。原音のサンプル数が分かる場合は、PCM読み取りの `end` にその数をサンプルレートで割った秒数を指定できます。
 
 0.6.0では、映像を再圧縮しないカット・連結と加工済みPCMのAAC出力を追加しています。
 利用手順は同梱の`VIDEO_COPY.md`、動く例は`examples/video-copy/index.html`です。
 
 ## 配置するファイル
 
-`browser-media-io-browser-0.8.0.zip` を展開し、次のJSのどちらか一つを利用アプリへコピーします。
+`browser-media-io-browser-0.8.1.zip` を展開し、次のJSのどちらか一つを利用アプリへコピーします。
 再配布時は通知・ライセンス・対応ソースの案内も保持してください。
 
 | ファイル | グローバル名 | 入力終了の契約 |
@@ -107,7 +109,7 @@ npm ci
 npm run package:browser
 ```
 
-通常script版は `dist/browser/`、軽量ZIPは `output/releases/browser-media-io-browser-0.8.0.zip`。
+通常script版は `dist/browser/`、軽量ZIPは `output/releases/browser-media-io-browser-0.8.1.zip`。
 対応ソースZIPは `npm run package:sources` で別途生成します。
 利用者のPCにはNode.js・サーバー・ネット接続は不要です。
 

@@ -10,15 +10,15 @@
 | 構成要素 | ソース |
 |---|---|
 | Browser Media I/O（MIT） | 対応ソースZIPのsrc/、scripts/、package-lock.json。またはこのリポジトリ |
-| Mediabunny / AAC拡張 1.61.0（MPL-2.0） | 対応ソースZIPのthird_party/mediabunny-1.61.0.tar.gz |
+| Mediabunny / AAC拡張 1.64.0（MPL-2.0） | 対応ソースZIPのthird_party/mediabunny-1.64.0.tar.gz |
 | LAME系MP3エンコーダー 1.2.7改変版（LGPL-3.0） | 対応ソースZIPのthird_party/lamejs/source.tar.gz、extensions/、COPYING、COPYING.LESSERとscripts/prepare-lamejs.mjs |
 | AAC WASM内のFFmpeg | 上流AAC拡張のビルド手順とFFmpeg上流ソース |
 
-Mediabunny/AACの[固定版上流ソース](https://github.com/Vanilagy/mediabunny/tree/v1.61.0)には
+Mediabunny/AACの[固定版上流ソース](https://github.com/Vanilagy/mediabunny/tree/v1.64.0)には
 shared、拡張パッケージ、ビルドスクリプト、上流の生成済みWASMが含まれます。
 取得元とSHA-256は対応ソースZIPのthird_party/SOURCES.jsonに記録します。
 FFmpegの[ソース](https://github.com/FFmpeg/FFmpeg)と、
-[AAC WASMビルド手順](https://github.com/Vanilagy/mediabunny/blob/v1.61.0/packages/aac-encoder/README.md)も参照してください。
+[AAC WASMビルド手順](https://github.com/Vanilagy/mediabunny/blob/v1.64.0/packages/aac-encoder/README.md)も参照してください。
 同梱WASMは上流パッケージの未改変バイナリです。上流の手順にFFmpegの厳密なリビジョン指定がないため、
 WASMをソースから再生成した場合のバイト単位一致は検証していません。
 

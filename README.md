@@ -5,6 +5,8 @@ WebアプリにMP4・MP3・WAVの読み取り、映像フレーム／PCMの取�
 
 **[通常HTMLに組み込む](docs/LOCAL_DISTRIBUTION.md)** · [npm版の導入](docs/GETTING_STARTED.md) · [API](docs/API.md) · [変更履歴](CHANGELOG.md)
 
+0.8.1では、エンコーダー遅延を記録したMP3を開いたとき、PCMの開始位置にその情報を反映します。末尾のパディングは残る場合があります。[MP3の実測結果と利用上の注意](docs/VALIDATION_0.8.1.md)
+
 0.8.0では、複数のH.264 MP4を指定順に結合し、元AACの保持・音楽への差し替え・音声なしを選べます。[複数MP4の結合と対応条件](docs/VIDEO_CONCAT.md)
 
 0.7.1は、MP4の書き込み済みバイト数と失敗した操作を取得できます。ローカルHTMLから保存先を選び、Workerで映像とマットを途中保存するサンプルも配布しています。[0.7.1の改修・検証報告](docs/VALIDATION_0.7.1.md) · [直接保存の実装例](docs/STREAM_SAVE.md) · [リリース](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.7.1)
@@ -40,11 +42,11 @@ AACのWASMとMP3 Workerも同梱済みです。利用時にNode.js・ローカ�
 
 | 導入方法 | 利用するもの |
 |---|---|
-| 通常HTML・file://起動 | `browser-media-io-browser-0.8.0.zip` のJS。ビルド時は `dist/browser/` |
-| npm / バンドラー | `browser-media-io-0.8.0.tgz`。ES Modules・型定義を含む |
-| MP3出力だけを追加 | `browser-mp3-0.8.0.zip` の `browser-mp3.js` |
-| 直接保存を試す | `browser-media-io-stream-save-0.8.0.zip` を展開して `index.html` を開く |
-| 変更・再ビルド | このリポジトリ、または対応する `browser-media-io-sources-0.8.0.zip` |
+| 通常HTML・file://起動 | `browser-media-io-browser-0.8.1.zip` のJS。ビルド時は `dist/browser/` |
+| npm / バンドラー | `browser-media-io-0.8.1.tgz`。ES Modules・型定義を含む |
+| MP3出力だけを追加 | `browser-mp3-0.8.1.zip` の `browser-mp3.js` |
+| 直接保存を試す | `browser-media-io-stream-save-0.8.1.zip` を展開して `index.html` を開く |
+| 変更・再ビルド | このリポジトリ、または対応する `browser-media-io-sources-0.8.1.zip` |
 
 [公開済み配布物はGitHub Releases](https://github.com/cityedge/browser-media-i-o/releases)にあります。
 ソースからの生成には下記コマンドを使用してください。

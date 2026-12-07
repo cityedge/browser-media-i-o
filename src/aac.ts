@@ -1,12 +1,11 @@
 import { getCapabilities, type CapabilityOptions } from './capabilities.js';
 import { MediaError } from './errors.js';
-import { registerAacPriming, aacPrimingSamples } from './aac-state.js';
 
 let registration: Promise<void> | undefined;
 /** Explicit opt-in. The extension is never downloaded or registered by the core entry point. */
 export async function enableAacFallback(options: CapabilityOptions = {}): Promise<'native' | 'wasm'> {
-  if (!aacPrimingSamples() && (await getCapabilities(options)).nativeAacEncode) return 'native';
-  registration ??= import('@mediabunny/aac-encoder').then(({ registerAacEncoder }) => { registerAacEncoder(); registerAacPriming(); });
+  if ((await getCapabilities(options)).nativeAacEncode && !registration) return 'native';
+  registration ??= import('@mediabunny/aac-encoder').then(({ registerAacEncoder }) => registerAacEncoder());
   try { await registration; }
   catch (cause) {
     registration = undefined;

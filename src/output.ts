@@ -2,7 +2,6 @@ import { Output, Mp4OutputFormat, StreamTarget, VideoSample, VideoSampleSource, 
 import { getCapabilities } from './capabilities.js';
 import { abortable, checkAbort, fail, mediaError, MediaError, positive } from './errors.js';
 import { frameRateValue, frameTime, frameTiming, type FrameRate } from './time.js';
-import { aacPrimingSamples } from './aac-state.js';
 import { validatePcm, type PcmAudio } from './pcm.js';
 import { videoEncodingConfig, type VideoEncodingOptions, type VideoBitrateMode } from './video-encoding.js';
 
@@ -87,7 +86,6 @@ export class Mp4Writer {
   #videoFrames = 0;
   #videoBytes = 0;
   #audioSamples = 0;
-  #audioPriming = 0;
   #bytes = 0;
   #onAbort = () => { void this.cancel().catch(() => {}); };
   #snapshot: WriterOptions;
@@ -117,7 +115,6 @@ export class Mp4Writer {
       onEncodedPacket: packet => { this.#videoBytes += packet.data.byteLength; } });
     this.#output.addVideoTrack(this.#video, { frameRate: frameRateValue(options.fps) });
     if (options.audio) {
-      this.#audioPriming = (options.audio.codec ?? 'aac') === 'aac' ? aacPrimingSamples() : 0;
       this.#audio = new AudioSampleSource({ codec: options.audio.codec ?? 'aac', bitrate: options.audio.bitrate ?? 192_000 });
       this.#output.addAudioTrack(this.#audio);
     }
@@ -235,7 +232,7 @@ export class Mp4Writer {
         pcm.set(values, c * length);
       }
       const sample = new AudioSample({ data: pcm, format: 'f32-planar', sampleRate: config.sampleRate,
-        numberOfChannels: config.channels, timestamp: (this.#audioSamples - this.#audioPriming) / config.sampleRate });
+        numberOfChannels: config.channels, timestamp: this.#audioSamples / config.sampleRate });
       try { await this.#backend(this.#audio.add(sample)); this.#check(); this.#audioSamples += length; }
       finally { sample.close(); }
     }

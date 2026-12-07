@@ -3,13 +3,13 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 // Walk only container boxes; never search arbitrary compressed payload bytes.
-function boxes(data, start = 0, end = data.length) {
+export function boxes(data, start = 0, end = data.length) {
   const result = [];
   for (let at = start; at + 8 <= end;) {
     const size = data.readUInt32BE(at), type = data.toString('ascii', at + 4, at + 8);
     if (size < 8 || at + size > end) throw new Error(`Invalid fixture box ${type}`);
     result.push({ at, size, type });
-    if (['moov', 'trak', 'moof', 'traf'].includes(type)) result.push(...boxes(data, at + 8, at + size));
+    if (['moov', 'trak', 'mdia', 'minf', 'stbl', 'moof', 'traf'].includes(type)) result.push(...boxes(data, at + 8, at + size));
     at += size;
   }
   return result;

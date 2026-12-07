@@ -2,19 +2,19 @@
 
 Browser Media I/O's original sources are MIT licensed. Dependencies retain their own licenses.
 
-## Mediabunny 1.61.0 — MPL-2.0
+## Mediabunny 1.64.0 — MPL-2.0
 
 Author: Vanilagy and contributors.
 Used for container parsing/writing, media sinks/sources, and codec integration.
-Unmodified dependency. [Package](https://www.npmjs.com/package/mediabunny/v/1.61.0) /
-[versioned source](https://github.com/Vanilagy/mediabunny/tree/v1.61.0).
+Unmodified dependency. [Package](https://www.npmjs.com/package/mediabunny/v/1.64.0) /
+[versioned source](https://github.com/Vanilagy/mediabunny/tree/v1.64.0).
 
-## @mediabunny/aac-encoder 1.61.0 — MPL-2.0
+## @mediabunny/aac-encoder 1.64.0 — MPL-2.0
 
 Author: Vanilagy and contributors.
 Unmodified extension using a prebuilt WebAssembly build of FFmpeg's AAC encoder.
-[Package](https://www.npmjs.com/package/@mediabunny/aac-encoder/v/1.61.0) /
-[source and build instructions](https://github.com/Vanilagy/mediabunny/tree/v1.61.0/packages/aac-encoder).
+[Package](https://www.npmjs.com/package/@mediabunny/aac-encoder/v/1.64.0) /
+[source and build instructions](https://github.com/Vanilagy/mediabunny/tree/v1.64.0/packages/aac-encoder).
 FFmpeg retains its [upstream licensing](https://ffmpeg.org/legal.html);
 its [source](https://github.com/FFmpeg/FFmpeg) and LGPLv2.1 license are separate from MPL.
 
@@ -43,7 +43,7 @@ The standalone MP3 ZIP includes these license texts; the source archive is in th
 
 The classic-script and standalone MP3 ZIPs contain the library, optional example, notices and license texts.
 The matching browser-media-io-sources-<version>.zip contains our wrapper/build sources and lockfile,
-LAME's corresponding source, and the complete Mediabunny v1.61.0 source archive including AAC build inputs.
+LAME's corresponding source, and the complete Mediabunny v1.64.0 source archive including AAC build inputs.
 Publish the matching source ZIP alongside the binaries on
 [GitHub Releases](https://github.com/cityedge/browser-media-i-o/releases).
 Provenance and fixed hashes for downloaded materials are recorded in third_party/SOURCES.json.

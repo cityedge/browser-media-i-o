@@ -22,24 +22,24 @@ ES Modules版はHTTPSまたはlocalhostで実行し、WebCodecsの利用可否�
 
 ## npm用tgzをインストール
 
-配布ファイルは `browser-media-io-0.8.0.tgz` です。
+配布ファイルは `browser-media-io-0.8.1.tgz` です。
 GitHub Releasesから取得するか、ソースでnpm ci → npm run build → npm packを実行して生成します。
 利用先アプリの `package.json` があるディレクトリで、実際のパスを指定します。
 
 ```sh
-npm install --save-exact /path/to/browser-media-io-0.8.0.tgz mediabunny@1.61.0
+npm install --save-exact /path/to/browser-media-io-0.8.1.tgz mediabunny@1.64.0
 # ネイティブAAC非対応環境でもAAC出力する場合
-npm install --save-exact @mediabunny/aac-encoder@1.61.0
+npm install --save-exact @mediabunny/aac-encoder@1.64.0
 ```
 
-Windowsでは引用符で囲んだパス（例: `npm install --save-exact "C:/Downloads/browser-media-io-0.8.0.tgz" mediabunny@1.61.0`）も使えます。
+Windowsでは引用符で囲んだパス（例: `npm install --save-exact "C:/Downloads/browser-media-io-0.8.1.tgz" mediabunny@1.64.0`）も使えます。
 まだnpmレジストリへ公開していないため、パッケージ名だけの `npm install browser-media-io` は導入手順ではありません。
-Mediabunny 1.61.0は依存としてnpmが取得します。tgzにnode_modulesは含めていません。
+Mediabunny 1.64.0は依存としてnpmが取得します。tgzにnode_modulesは含めていません。
 インストールにはnpmレジストリへの接続が必要ですが、変換処理そのものはブラウザ内で完結します。
 
-Mediabunnyはアプリ側にも1.61.0を完全固定します。AAC拡張は同じMediabunnyへ登録される必要があり、
-本体の1.61.0と拡張側の1.61.1などが併存すると、拡張を登録してもAACがUNSUPPORTEDになることを確認しました。
-`--save-exact` で意図しない範囲指定を避け、`npm ls mediabunny @mediabunny/aac-encoder` で1.61.0に揃っていることを確認してください。
+Mediabunnyはアプリ側にも1.64.0を完全固定します。AAC拡張は同じMediabunnyへ登録される必要があり、
+複数バージョンが併存すると、別のインスタンスに登録されてAACがUNSUPPORTEDになることがあります。
+`--save-exact` で意図しない範囲指定を避け、`npm ls mediabunny @mediabunny/aac-encoder` で1.64.0に揃っていることを確認してください。
 既存アプリに別版のMediabunnyがある場合は、この条件に揃えてから組み込んでください。
 
 MP4のES Modulesはバンドラーでアプリに組み込んでください。`dist/index.js` を通常のscriptタグに直接指定する形式ではありません。
@@ -146,7 +146,7 @@ MP3にはWorkerとBlob URLが必要です。CSPを指定している場合は `w
 
 | 状況 | 確認する点 |
 |---|---|
-| UNSUPPORTED | secure contextとWebCodecs、要求したコーデックの対応。AAC拡張は使う実行領域で登録し、本体と同じMediabunny 1.61.0を使用する |
+| UNSUPPORTED | secure contextとWebCodecs、要求したコーデックの対応。AAC拡張は使う実行領域で登録し、本体と同じMediabunny 1.64.0を使用する |
 | BUSY | 先の操作／reader.returnをawaitしたか。同時の映像・音声は別入力に分ける |
 | RESOURCE_LIMIT | フレームのclose、Blob出力の上限。長尺出力は位置指定可能なストリームを使う |
 | 音声の追加が拒否される | sampleRate／numberOfChannelsがwriterの設定と一致するか |

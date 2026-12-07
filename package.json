@@ -1,6 +1,6 @@
 {
   "name": "browser-media-io",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "description": "Browser media probing, decoding, MP4 rendering and standalone MP3 export",
@@ -37,6 +37,7 @@
     "docs/VIDEO_COPY.md",
     "docs/VIDEO_CONCAT.md",
     "docs/VALIDATION_0.8.0.md",
+    "docs/VALIDATION_0.8.1.md",
     "docs/VALIDATION_0.6.0.md",
     "docs/VALIDATION_0.6.1.md",
     "docs/VALIDATION_0.7.0.md",
@@ -67,7 +68,7 @@
     "check:distribution": "node scripts/check-distribution.mjs",
     "typecheck": "tsc --noEmit",
     "fixtures": "node scripts/generate-fixtures.mjs",
-    "test": "npm run build && npm run typecheck && npm run test:web && npm run test:app && node scripts/test-video-copy-gaps.mjs && node scripts/test-video-copy.mjs && node scripts/test-video-copy-container.mjs && node scripts/test-video-concat.mjs",
+    "test": "npm run build && npm run typecheck && npm run test:web && npm run test:app && node scripts/test-video-copy-gaps.mjs && node scripts/test-video-copy.mjs && node scripts/test-video-copy-container.mjs && node scripts/test-video-concat.mjs && node scripts/test-mp3-timing.mjs",
     "test:video-concat": "npm run build && node scripts/test-video-concat.mjs && node scripts/test-video-concat-browser.mjs",
     "test:video-copy": "npm run build && node scripts/test-video-copy-gaps.mjs && node scripts/test-video-copy.mjs && node scripts/test-video-copy-container.mjs",
     "test:video-copy:long": "npm run build && node scripts/test-video-copy-long.mjs",
@@ -81,6 +82,7 @@
     "app:preview": "vite preview --config apps/studio/vite.config.ts",
     "test:app": "npm run app:build && playwright test --config playwright.app.config.ts",
     "test:mp3": "npm run build && playwright test tests/web/mp3.spec.ts",
+    "test:mp3-timing": "npm run build && node scripts/test-mp3-timing.mjs",
     "package:mp3": "npm run build && node scripts/package-mp3.mjs",
     "test:release": "npm run build && node scripts/test-release.mjs",
     "package:release": "node scripts/package-release.mjs"
@@ -90,7 +92,7 @@
   },
   "devDependencies": {
     "@breezystack/lamejs": "1.2.7",
-    "@mediabunny/aac-encoder": "1.61.0",
+    "@mediabunny/aac-encoder": "1.64.0",
     "@playwright/test": "1.63.0",
     "@types/dom-webcodecs": "0.1.19",
     "@types/node": "^22.0.0",
@@ -99,10 +101,10 @@
     "vite": "8.3.1"
   },
   "dependencies": {
-    "mediabunny": "1.61.0"
+    "mediabunny": "1.64.0"
   },
   "peerDependencies": {
-    "@mediabunny/aac-encoder": "1.61.0"
+    "@mediabunny/aac-encoder": "1.64.0"
   },
   "peerDependenciesMeta": {
     "@mediabunny/aac-encoder": {
