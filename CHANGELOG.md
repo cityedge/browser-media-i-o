@@ -19,6 +19,8 @@
 
 ## 0.7.0 — 2026-11-13（0.6.1開発版の修正を含む）
 
+[0.7.0の検証記録](docs/VALIDATION_0.7.0.md) · [Zoom録画の検証記録](docs/VALIDATION_0.6.1.md)
+
 - `openVideoCopy(file, {validation:'container'})`を追加。明示的な指定時に、Open GOPなどの独立復号検証の問題を警告として映像コピーを続行します。既定は`strict`。
 - 境界を`sync`として区別し、info・plan・resultへ設定と集約警告を返します。区間外パケットの省略／末尾時間調整の件数・時刻も計画に含めます。
 - 警告発生後もSPS/PPS・NAL検査は継続。破損・設定変更・不正時刻・PCM不一致・保存失敗は引き続き停止します。自動再圧縮はしません。
@@ -31,6 +33,8 @@
 
 ## 0.6.0 — 2026-11-13
 
+[映像コピーの検証記録](docs/VALIDATION_0.6.0.md)
+
 - `openVideoCopy`を追加。単一MP4のH.264映像をIDR境界単位でカット・連結し、再圧縮せず出力。
 - MP4構造・AVCパラメーター・IDRと表示順序を検査。Open GOP、構成変更等は理由付きで拒否。
 - strict／insideの区間計画と、累積時刻から計算したPCMサンプル位置を提供。
@@ -41,6 +45,8 @@
 
 ## 0.5.0 — 2026-10-18
 
+[0.5.0の検証記録](docs/VALIDATION_0.5.0.md)
+
 - MP3出力に `mode: 'cbr' | 'vbr' | 'abr'`、`vbrQuality`、`abrBitrate` を追加。省略時は従来のCBR。
 - 同梱lamejsのJavaScriptを拡張し、VBR（旧RH方式）・ABRを実装。MP3用WASMや外部ランタイムを追加せず、file://から利用可能。
 - モードとオプションの不整合を検査。既存のWorker、容量制限、キャンセル、進捗通知を共用。
@@ -49,12 +55,16 @@
 
 ## 0.4.0
 
+[0.4.0の検証記録](docs/VALIDATION_0.4.0.md)
+
 - MP4映像のレート制御をVBR（既定）・CBR・固定量子化CQPから選択可能に。CQPではH.264の量子化値0–51を指定。
 - ハードウェア／ソフトウェアの優先指定を追加。能力検査と出力で同じ設定を使用し、非対応時はUNSUPPORTEDを返す。
 - Mp4Resultに指定方式・目標値・映像パケットのバイト数・実測平均映像ビットレートを追加。
 - ローカルHTMLサンプルに日英の出力設定と実測ビットレート表示を追加。
 
 ## 0.3.0
+
+[0.3.0の検証記録](docs/VALIDATION_0.3.0.md)
 
 - `BrowserMediaIO` / `BrowserMediaIOPublic` の通常script版を追加。既存npm版と両入力APIの契約は維持。
 - AAC拡張・WASM・MP3 Blob Workerを同梱し、初回から通信なしでfile://から実行可能に。

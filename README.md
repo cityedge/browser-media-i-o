@@ -1,31 +1,23 @@
 # Browser Media I/O
 
-WebアプリにMP4・MP3・WAVの読み取り、映像フレーム／PCMの取得、MP4・MP3の出力を追加するJavaScript / TypeScriptライブラリです。
-変換はブラウザ内で行います。編集UI、描画、音声ミックス、再生同期は利用アプリが担当します。
+ブラウザーで動画・音声を扱うためのJavaScript / TypeScriptライブラリを2つ公開しています。どちらもローカルサーバーなしで、アプリの `index.html` を直接開いて使えます。
 
-**[通常HTMLに組み込む](docs/LOCAL_DISTRIBUTION.md)** · [npm版の導入](docs/GETTING_STARTED.md) · [API](docs/API.md) · [変更履歴](CHANGELOG.md)
+| ライブラリ | できること | ダウンロード |
+|---|---|---|
+| **[Browser Media I/O 0.8.1](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.8.1)** | MP4・MP3・WAVの読み取り、映像フレーム・PCMの取得、MP4・MP3の出力、H.264映像の無再圧縮カット・結合 | [ブラウザー用ZIP](https://github.com/cityedge/browser-media-i-o/releases/download/v0.8.1/browser-media-io-browser-0.8.1.zip) |
+| **[CPU Video 2× 0.4.0](https://github.com/cityedge/browser-media-i-o/releases/tag/cpu-video-2x-v0.4.0)** | GPUを使わずに画像・動画フレームを縦横2倍に拡大。従来方式とLiveActionSRを選択可能 | [組み込み用ZIP](https://github.com/cityedge/browser-media-i-o/releases/download/cpu-video-2x-v0.4.0/cpu-video-2x-0.4.0.zip) · [デモZIP](https://github.com/cityedge/browser-media-i-o/releases/download/cpu-video-2x-v0.4.0/cpu-video-2x-0.4.0-demo.zip) |
 
-0.8.1では、エンコーダー遅延を記録したMP3を開いたとき、PCMの開始位置にその情報を反映します。末尾のパディングは残る場合があります。[MP3の実測結果と利用上の注意](docs/VALIDATION_0.8.1.md)
+## CPU Video 2× で画像・動画をアップスケールする
 
-0.8.0では、複数のH.264 MP4を指定順に結合し、元AACの保持・音楽への差し替え・音声なしを選べます。[複数MP4の結合と対応条件](docs/VIDEO_CONCAT.md)
+画質を比べるには、デモZIPを展開して `index.html` を開き、画像またはMP4を選びます。左右の比較表示で仕上がりを確認し、PNGやMP4を保存できます。動画の読み書きに使うBrowser Media I/Oもデモに同梱しています。
 
-0.7.1は、MP4の書き込み済みバイト数と失敗した操作を取得できます。ローカルHTMLから保存先を選び、Workerで映像とマットを途中保存するサンプルも配布しています。[0.7.1の改修・検証報告](docs/VALIDATION_0.7.1.md) · [直接保存の実装例](docs/STREAM_SAVE.md) · [リリース](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.7.1)
+アプリに拡大処理だけを追加する場合は、CPU Video 2×の組み込み用ZIPを使います。従来方式はシャープネスを調整できます。圧縮ノイズを抑えて滑らかに仕上げるLiveActionSRは、WebAssembly SIMDを使用し、シャープネスはオフ固定です。[方式の違いと動作条件](video-upscaler/README.md) · [組み込み例](video-upscaler/cpu/INTEGRATION.md)
 
-0.7.0では、明示的な`validation:'container'`で警告があっても映像コピーを出力できます。
-同期サンプル境界、警告、省略・時間調整件数を返します。既定は従来の厳格検査です。[設定と制約](docs/VIDEO_COPY.md)。
-Zoom録画をSPSのgap許可フラグだけで拒否する問題も修正しました。
-81分26秒の実録画で全映像コピーと音声加工付き出力を確認しています。[0.6.1の検証記録](docs/VALIDATION_0.6.1.md)。
-[0.7.0の検証記録](docs/VALIDATION_0.7.0.md)と[Release](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.7.0)を参照してください。
+## Browser Media I/O をローカルサーバーなしで使う
 
-0.6.0では、[H.264映像の無再圧縮カット・連結と加工済みPCMのAAC出力](docs/VIDEO_COPY.md)を追加しました。
-動作範囲と測定条件は[0.6.0の検証記録](docs/VALIDATION_0.6.0.md)を参照してください。
+[通常HTMLに組み込む](docs/LOCAL_DISTRIBUTION.md) · [npm版の導入](docs/GETTING_STARTED.md) · [API](docs/API.md) · [変更履歴](CHANGELOG.md) · [0.8.1のMP3入力に関する注意点](docs/VALIDATION_0.8.1.md)
 
-## ローカルサーバーなしで使う
-
-画像や動画フレームをCPUで縦横2倍に拡大する場合は、別配布の [CPU Video 2×](video-upscaler/README.md) を利用できます。
-
-0.3.0以降の通常script版は、**このライブラリを使うアプリ自身のindex.htmlを直接開く**構成に対応します。
-利用アプリのフォルダーにJSを置き、通常のscriptタグで読み込みます。
+ブラウザー用ZIPを展開し、`examples/local/index.html` を直接開くと動作を試せます。自作アプリに組み込むには、`browser-media-io.js` をアプリのフォルダーに置き、通常のscriptタグで読み込みます。
 
 ```html
 <script src="./lib/browser-media-io.js"></script>
@@ -42,25 +34,20 @@ AACのWASMとMP3 Workerも同梱済みです。利用時にNode.js・ローカ�
 素材はファイル選択で得たFile/Blobを渡します。
 アプリ自身に外部ES Modulesやローカルファイルへのfetchがある場合は、その部分にもfile://対応が必要です。
 
-| 導入方法 | 利用するもの |
+### 用途別の配布物
+
+| 用途 | ダウンロードと使い方 |
 |---|---|
-| 通常HTML・file://起動 | `browser-media-io-browser-0.8.1.zip` のJS。ビルド時は `dist/browser/` |
-| npm / バンドラー | `browser-media-io-0.8.1.tgz`。ES Modules・型定義を含む |
-| MP3出力だけを追加 | `browser-mp3-0.8.1.zip` の `browser-mp3.js` |
-| 直接保存を試す | `browser-media-io-stream-save-0.8.1.zip` を展開して `index.html` を開く |
-| 変更・再ビルド | このリポジトリ、または対応する `browser-media-io-sources-0.8.1.zip` |
+| npm / バンドラーで使う | [ES Modules・型定義入りのtgz](https://github.com/cityedge/browser-media-i-o/releases/download/v0.8.1/browser-media-io-0.8.1.tgz) をローカルからインストールします。npmレジストリには未公開です。 |
+| MP3出力だけを追加する | [MP3専用ZIP](https://github.com/cityedge/browser-media-i-o/releases/download/v0.8.1/browser-mp3-0.8.1.zip) の `browser-mp3.js` を使います。 |
+| MP4の直接保存を試す | [直接保存サンプルZIP](https://github.com/cityedge/browser-media-i-o/releases/download/v0.8.1/browser-media-io-stream-save-0.8.1.zip) を展開して `index.html` を開きます。[実装例](docs/STREAM_SAVE.md) |
+| 本体を変更・再ビルドする | このリポジトリ、または [0.8.1の対応ソースZIP](https://github.com/cityedge/browser-media-i-o/releases/download/v0.8.1/browser-media-io-sources-0.8.1.zip) を使います。 |
 
-[公開済み配布物はGitHub Releases](https://github.com/cityedge/browser-media-i-o/releases)にあります。
-ソースからの生成には下記コマンドを使用してください。
+過去の配布物は [GitHub Releases](https://github.com/cityedge/browser-media-i-o/releases) から取得できます。
 
-MP4映像はVBR・CBR・CQPとエンコーダー優先を指定でき、出力結果から実測平均映像ビットレートを取得できます。
-設定例と制約は[映像のレート制御](docs/API.md#映像のレート制御040以降)を参照してください。
-0.5.0から[MP3のCBR・VBR・ABR出力](docs/MP3.md)にも対応します。MP3用WASMの追加はありません。
-従来の[0.2.1](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.2.1)と
-[0.2.0](https://github.com/cityedge/browser-media-i-o/releases/tag/v0.2.0)の配布物は各Releaseから取得できます。
-npmレジストリには公開していません。
+## Browser Media I/O の主なAPI
 
-## 主なAPI
+変換はブラウザー内で行います。編集UI、描画、音声ミックス、再生同期は利用アプリが担当します。
 
 | API | 用途 |
 |---|---|
@@ -69,16 +56,19 @@ npmレジストリには公開していません。
 | `decodeAudio(file)` | 音声の全デコードと実サンプル数の取得 |
 | `renderMp4(options)` | Canvas描画と音声から固定fpsのMP4を生成 |
 | `createMp4Writer(options)` | 映像・PCMを逐次渡してMP4を生成 |
-| `openVideoCopy(file)` | 安全な区間を計画し、映像コピー＋加工済みPCMでMP4を生成（0.6.0） |
+| `openVideoCopy(file)` | 単一MP4内の区間を無再圧縮でカット・連結。[設定と制約](docs/VIDEO_COPY.md) |
+| `openVideoConcat(placements)` | 複数のH.264 MP4を無再圧縮で結合し、元AACの保持・音楽への差し替え・音声なしを選択。[結合条件](docs/VIDEO_CONCAT.md) |
 | `enableAacFallback(options)` | 必要時に同梱／追加インストールしたAAC拡張を有効化 |
 | `wavToMp3(wav)` / `encodeMp3(audio)` | 完成済み音声をMP3に変換 |
+
+MP4映像はVBR・CBR・CQPとエンコーダー優先を指定でき、出力結果から実測平均映像ビットレートを取得できます。MP3はCBR・VBR・ABRに対応します。[映像のレート制御](docs/API.md#映像のレート制御040以降) · [MP3の設定](docs/MP3.md)
 
 通常script版の `BrowserMediaIO` は従来の終了保証を使います。
 内部デコーダーへの接続コードを読み込まない場合は、別JSの `BrowserMediaIOPublic` を選んでください。
 npm版ではそれぞれ `browser-media-io` と `browser-media-io/public` です。
 両方とも同じ入力機能を提供しますが、キャンセル後の終了保証が異なります。[API契約](docs/API.md)を参照してください。
 
-## ビルド
+## Browser Media I/O のビルド
 
 開発者はNode.js 22.12以降を使います。利用アプリのエンドユーザーには不要です。
 
@@ -106,12 +96,7 @@ npm run test:local       # 実際の軽量ZIPを展開し、file://・オフラ�
 npm run check:distribution # 公開ファイル・文書リンク・npm収録範囲を検査
 ```
 
-テストにはPlaywrightとFFmpeg/ffprobeが必要です。[環境設定](docs/BUILDING.md) /
-[0.5.0の検証範囲](docs/VALIDATION_0.5.0.md) /
-[0.4.0の検証範囲](docs/VALIDATION_0.4.0.md) /
-[0.3.0の検証範囲](docs/VALIDATION_0.3.0.md) /
-[0.2.1のAPI検証](docs/VALIDATION_0.2.1.md) /
-[長尺・性能検証](docs/VALIDATION_0.2.md)。
+テストにはPlaywrightとFFmpeg/ffprobeが必要です。[環境設定](docs/BUILDING.md) · [バージョン別の変更履歴と検証結果](CHANGELOG.md)
 
 ## 対応範囲
 
