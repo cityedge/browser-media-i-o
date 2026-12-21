@@ -54,7 +54,8 @@
     if(!strength)return pixels;
     return applySharpness(pixels,w,h,strength,new Float32Array(w*h),new Uint8ClampedArray(pixels));
   }
-  function create(width,height,{sharpness=0}={}) {
+  function create(width,height,{sharpness=0,model='classic'}={}) {
+    if(model!=='classic')throw new TypeError('Use CpuVideo2x.createSession for model selection');
     checkStrength(sharpness);
     if (![width,height].every(n=>Number.isSafeInteger(n)&&n>0)) throw RangeError('Invalid dimensions');
     const table=globalThis.Cpu2xFilterTable;
@@ -108,6 +109,29 @@
     }
     return Object.freeze({scale});
   }
-  globalThis.CpuVideo2x=Object.freeze({version:'0.3.0',create,sharpen});
+  async function createSession({width, height, model='classic', sharpness=0, workers, signal}={}) {
+    signal?.throwIfAborted();
+    if (model === 'live-action') {
+      if (sharpness !== 0) throw new RangeError('LiveActionSR does not support sharpness');
+      if (!globalThis.BrowserSR?.create) throw new Error('Load browser-sr.js for LiveActionSR');
+      if (typeof WebAssembly === 'undefined') throw new Error('LiveActionSR requires WebAssembly SIMD');
+      return globalThis.BrowserSR.create({width, height, workers, signal});
+    }
+    if (model !== 'classic') throw new TypeError('Unknown CPU 2x model');
+    let scaler = create(width, height, {sharpness});
+    function close() {
+      scaler = null;
+      signal?.removeEventListener('abort', close);
+    }
+    signal?.addEventListener('abort', close, {once:true});
+    async function upscale(rgba, {signal:frameSignal}={}) {
+      signal?.throwIfAborted();
+      frameSignal?.throwIfAborted();
+      if (!scaler) throw new Error('CPU 2x session is closed');
+      return scaler.scale(rgba);
+    }
+    return Object.freeze({width:width*2, height:height*2, upscale, close});
+  }
+  globalThis.CpuVideo2x=Object.freeze({version:'0.4.0',create,createSession,sharpen});
   if(typeof module!=='undefined' && module.exports) module.exports={classify,classes,create};
 })();

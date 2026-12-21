@@ -11,6 +11,22 @@ declare namespace CpuVideo2x {
     scale(rgba: Pixels): Uint8ClampedArray<ArrayBuffer>;
   }
   function create(width: number, height: number, options?: Options): Scaler;
+  type SessionOptions = {
+    width: number;
+    height: number;
+    signal?: AbortSignal;
+  } & (
+    | {model?: 'classic'; sharpness?: number}
+    | {model: 'live-action'; sharpness?: 0; workers?: number}
+  );
+  interface Session {
+    readonly width: number;
+    readonly height: number;
+    /** Consume before the next call. The classic model reuses its output buffer. */
+    upscale(rgba: Pixels, options?: {signal?: AbortSignal}): Promise<Uint8ClampedArray<ArrayBuffer>>;
+    close(): void;
+  }
+  function createSession(options: SessionOptions): Promise<Session>;
   /** At zero strength the input itself is returned. */
   function sharpen<T extends Pixels>(pixels: T, width: number, height: number, strength: 0): T;
   function sharpen<T extends Pixels>(pixels: T, width: number, height: number, strength: number): T | Uint8ClampedArray<ArrayBuffer>;

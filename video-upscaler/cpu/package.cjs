@@ -23,6 +23,8 @@ async function main(){
     copy('cpu-video-2x.d.ts',path.join(library,'cpu-video-2x.d.ts'));
     copy('INTEGRATION.md',path.join(library,'README.md'));
     copy('../LICENSE.md',path.join(library,'LICENSE.md'));
+    const liveFiles=['browser-sr.js','browser-sr.d.ts','LICENSE-LiveActionSR.txt','MODELS.md'];
+    for(const name of liveFiles)copy('live-action/'+name,path.join(library,name));
     publish(library,bundle+'.zip');
     if(process.argv.includes('--library-only'))return;
     let vendor=process.env.CPU_DEMO_MEDIA_IO_DIR;
@@ -35,7 +37,8 @@ async function main(){
     for(const name of ['browser-media-io.js','LICENSE.md','SOURCES.md','THIRD_PARTY_NOTICES.md','licenses'])
       fs.cpSync(path.join(vendor,name),path.join(mediaDir,name),{recursive:true});
     fs.copyFileSync(path.join(library,script),path.join(demo,script));
-    for(const name of ['index.html','anime/motion.js','anime/still.js','../export-mp4.js','../LICENSE.md'])
+    for(const name of liveFiles)fs.copyFileSync(path.join(library,name),path.join(demo,name));
+    for(const name of ['index.html','anime/motion.js','still.js','../export-mp4.js','../LICENSE.md'])
       copy(name,path.join(demo,path.basename(name)));
     publish(demo,bundle+'-demo.zip');
   }finally{

@@ -20,7 +20,7 @@
       return out;
     },close(){source.width=source.height=out.width=out.height=1;}};
   }
-  function create({showFrame,message,getAdjustment=()=>AnimeLine2x.refine}){
+  function create({showFrame,message,getAdjustment=()=>AnimeLine2x.refine,createProcessor}){
     const player=$('player'),position=$('position');
     let session,task,url,segment,scrubbing=false;
     function start(){
@@ -52,12 +52,15 @@
       n=Math.min(session.total-1,Math.max(0,n));
       const signal=start(),{file,trackId,base,fps}=session;
       clearPlayer();controls(false);position.value=n;label(n);$('save').disabled=true;
+      $('prepare').disabled=true;
       let input,frame;
       try{
         input=await BrowserMediaIO.openMedia(file,{signal});
         frame=await input.getVideoFrame(base+(n+.5)/fps,{trackId,signal});
         signal.throwIfAborted();if(!frame)throw Error('No frame at this position.');
-        showFrame(frame,frame.width,frame.height);$('save').disabled=false;
+        await showFrame(frame,frame.width,frame.height,signal);
+        signal.throwIfAborted();
+        $('save').disabled=false;$('prepare').disabled=false;
       }catch(e){report(e,signal);}
       finally{frame?.close();input?.close();}
     }
@@ -84,12 +87,12 @@
       const {file,total,fps}=session,all=$('span').value==='all',first=all?0:current();
       const count=all?total:Math.min(total-first,Math.max(1,Math.round(Number($('span').value)*fps)));
       const mode=$('mode').value,cut=Number($('cut').value),signal=start();
-      const adjust=getAdjustment();
+      const adjust=createProcessor?null:getAdjustment();
       clearPlayer();controls(true);$('save').disabled=true;position.value=first;label(first);
       message('再生用MP4を準備中…','Preparing playback MP4…');
       try{
         const result=await VideoUpscaleExample.exportMp4(file,{signal,startFrame:first,maxFrames:count,
-          frameProcessor:options=>frameProcessor(mode,cut,adjust,options),videoBitrateMode:'variable',videoBitrate:40000000,
+          frameProcessor:createProcessor??(options=>frameProcessor(mode,cut,adjust,options)),videoBitrateMode:'variable',videoBitrate:40000000,
           onProgress:(n,k)=>{if(!signal.aborted)message('2倍処理中 '+n+' / '+k,'Processing at 2× · '+n+' / '+k);}});
         signal.throwIfAborted();
         url=URL.createObjectURL(result.blob);segment={first,count};player.src=url;player.loop=!all;
@@ -105,8 +108,9 @@
     $('back').onclick=()=>seek(current()-1);$('forward').onclick=()=>seek(current()+1);
     $('prepare').onclick=prepare;$('cancel').onclick=()=>seek(Number(position.value));
     player.ontimeupdate=()=>{if(segment&&!scrubbing){const n=current();position.value=n;label(n);}};
-    return {open,reset,viewChanged(){
-      if(session&&(segment||$('cancel').disabled===false)){const n=current();void seek(n);}
+    return {open,reset,viewChanged(refresh=false){
+      if(session&&(refresh||segment||$('cancel').disabled===false)){void seek(current());return true;}
+      return false;
     }};
   }
   globalThis.AnimeMotionDemo={create};

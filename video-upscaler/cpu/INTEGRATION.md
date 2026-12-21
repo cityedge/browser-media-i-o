@@ -1,8 +1,41 @@
-# CPU Video 2× 0.3.0
+# CPU Video 2× 0.4.0
 
-ブラウザー上で不透明なSDRのRGBA8画像を縦横2倍に拡大します。学習済み係数と処理は通常scriptの `cpu-video-2x.js` に同梱されています。HTMLと同じフォルダーに置いて直接開けます。実行にGPU、WASM、通信は不要です。ライセンスは同梱のMITライセンスです。
+ブラウザーのCPUで不透明なSDRのRGBA8画像を縦横2倍に拡大します。通常のscriptをHTMLと同じフォルダーに置いて直接開けます。GPU、サーバー、追加ダウンロードは不要です。
 
-## 最小の組み込み例
+| 方式 | 必要なJS | 特徴 |
+| --- | --- | --- |
+| `classic`（既定） | `cpu-video-2x.js` | 従来の学習済み係数表。細かな質感を残し、シャープネスを調整できます。WASM不要です。 |
+| `live-action` | 上記と `browser-sr.js` | LiveActionSR Quality混合INT8。圧縮ノイズや輪郭のざらつきを抑えます。肌や細部が滑らかになりすぎる場合があります。シャープネスはオフ固定です。 |
+
+## 方式を選択する
+
+```html
+<script src="cpu-video-2x.js"></script>
+<script src="browser-sr.js"></script>
+<script>
+async function processFrames(width, height, frames, consume, useLiveAction, signal) {
+  const options = useLiveAction
+    ? {model: 'live-action'}
+    : {model: 'classic', sharpness: 1};
+  const session = await CpuVideo2x.createSession({width, height, signal, ...options});
+  try {
+    for await (const rgba of frames) {
+      const pixels = await session.upscale(rgba);
+      await consume(new ImageData(pixels, session.width, session.height));
+    }
+  } finally {
+    session.close();
+  }
+}
+</script>
+```
+
+- 1フレームずつ処理し、次の呼び出しまでに出力を使い終えてください。従来方式はバッファを再利用します。保持する場合は `.slice()` でコピーします。寸法・方式・強さを切り替えるときはセッションを作り直します。
+- `signal` にはAbortSignalを渡せます。中止後はセッションを作り直します。従来方式の同期計算中はフレームの処理が終わるまで待ちます。
+- LiveActionSRにはWebAssembly SIMDが必要です。並列数は既定で最大6、`workers` は0〜16です。標準ではBlobのWorkerを起動します。0では呼び出し元で計算します。利用環境の制限で起動できない場合はエラーを返します。LiveActionSRに0以外の `sharpness` を指定するとエラーになります。
+- 自作部分はMIT（`LICENSE.md`）です。LiveActionSRを含む配布では、モデルのMIT表記（`LICENSE-LiveActionSR.txt`）と出典情報（`MODELS.md`）も同梱してください。WASMの演算コードとモデルは `browser-sr.js` に埋め込まれています。
+
+## 従来方式だけを使う最小の組み込み例
 
 ```html
 <input type="file" accept="image/*" id="source">
